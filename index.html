@@ -4,7 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title>Sistem Kerja Sama | UMB Global Engagement</title>
+<meta name="theme-color" content="#0D2340">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="LAPKERMA">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>LAPKERMA UMB | UMB Global Engagement</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=Spectral:wght@500;600;700&display=swap" rel="stylesheet">
@@ -18,5 +25,24 @@
 <script src="app-2.js"></script>
 <script src="app-3.js"></script>
 <script>mulai();</script>
+<script>
+/* Pemasangan sebagai aplikasi (PWA) */
+if ('serviceWorker' in navigator) window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+(function () {
+  var tunda = null, tombol = null;
+  var terpasang = function () { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; };
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault(); if (terpasang()) return; tunda = e;
+    tombol = document.createElement('button'); tombol.type = 'button'; tombol.className = 'pasang-app';
+    tombol.textContent = 'Pasang aplikasi'; tombol.setAttribute('aria-label', 'Pasang LAPKERMA sebagai aplikasi');
+    tombol.addEventListener('click', function () {
+      if (!tunda) return; tunda.prompt();
+      tunda.userChoice.then(function () { tunda = null; if (tombol) { tombol.remove(); tombol = null; } });
+    });
+    document.body.appendChild(tombol);
+  });
+  window.addEventListener('appinstalled', function () { tunda = null; if (tombol) { tombol.remove(); tombol = null; } });
+})();
+</script>
 </body>
 </html>

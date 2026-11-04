@@ -278,3 +278,9 @@ iframe.pdf{width:100%;flex:1;min-height:70vh;border:0}
 .kerma-tombol.sudah{background:var(--ok-bg);color:var(--ok);border-color:#BFE3D2}
 .kerma-tombol.belum{background:#fff;color:var(--warn);border-color:#E7C98B}
 .kerma-tombol:hover{filter:brightness(.96)}
+
+/* Tombol pasang aplikasi */
+.pasang-app{position:fixed;right:16px;bottom:16px;z-index:60;display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 18px;border:0;border-radius:999px;background:var(--navy-900,#0D2340);color:#fff;font:600 14px/1 var(--f-ui,'Public Sans',system-ui,sans-serif);box-shadow:0 6px 20px rgba(13,35,64,.32);cursor:pointer}
+.pasang-app:hover{background:var(--navy-700,#14325C)}
+.pasang-app:focus-visible{outline:3px solid var(--gold-500,#B58A2E);outline-offset:2px}
+@media print{.pasang-app{display:none}}
