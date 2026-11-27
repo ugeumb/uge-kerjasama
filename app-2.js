@@ -95,7 +95,7 @@ async function pgBeranda(el) {
         <label class="centang" style="margin-left:auto"><input type="checkbox" data-ubah="rank-valid" ${S.rank.valid ? 'checked' : ''}> Hanya yang sudah diverifikasi</label></div>
         <div id="rank-isi"></div></section>
       <section class="panel"><div class="panel-kepala"><h3>Perlu perhatian</h3><a class="btn btn-teks btn-sm" href="#/dokumen">Semua dokumen</a></div>
-        ${d.perhatian.length ? `<ul class="daftar-hal">${d.perhatian.map(p => `<li><a href="#/dokumen/lihat/${p.id}"><div><b>${esc(p.mitra_nama)}</b><div class="sub">${esc(p.jenis)} ${esc(p.nomor)}, ${esc(p.unit_nama)}</div></div>${lencana(teksSisa(p.sisa_hari), p.sisa_hari < 0 ? 'bad' : p.sisa_hari <= 30 ? 'warn' : 'abu')}</a></li>`).join('')}</ul>` : '<div class="kosong">Tidak ada dokumen yang akan berakhir dalam waktu dekat.</div>'}</section>
+        ${d.perhatian.length ? `<ul class="daftar-hal">${d.perhatian.map(p => ada('perpanjangan') && p.jenis !== 'Berita Acara' ? `<li><div class="perhatian-baris"><a href="#/dokumen/lihat/${p.id}"><b>${esc(p.mitra_nama)}</b><div class="sub">${esc(p.jenis)} ${esc(p.nomor)}, ${esc(p.unit_nama)}</div></a>${lencana(teksSisa(p.sisa_hari), p.sisa_hari < 0 ? 'bad' : p.sisa_hari <= 30 ? 'warn' : 'abu')}<button class="btn btn-ghost btn-sm" data-aksi="perp-buka" data-id="${p.id}" title="Kirim email permohonan perpanjangan ke mitra">${ikon('surat', 14)} Perpanjang</button></div></li>` : `<li><a href="#/dokumen/lihat/${p.id}"><div><b>${esc(p.mitra_nama)}</b><div class="sub">${esc(p.jenis)} ${esc(p.nomor)}, ${esc(p.unit_nama)}</div></div>${lencana(teksSisa(p.sisa_hari), p.sisa_hari < 0 ? 'bad' : p.sisa_hari <= 30 ? 'warn' : 'abu')}</a></li>`).join('')}</ul>` : '<div class="kosong">Tidak ada dokumen yang akan berakhir dalam waktu dekat.</div>'}</section>
     </div>
     <div class="grid g2b">
       <section class="panel"><div class="panel-kepala"><h3>Dokumen ditandatangani per tahun</h3></div><div class="panel-isi">${kolomGrafik(d.per_tahun_dok)}</div></section>
@@ -230,6 +230,7 @@ function isiDetailDok(r) {
   if (ada('validasi') && d.status_validasi !== 'valid') tombol.push(`<button class="btn btn-utama btn-sm" data-aksi="dok-validasi" data-k="valid">${ikon('cek', 15)} Validasi</button>`);
   if (ada('validasi')) tombol.push(`<button class="btn btn-ghost btn-sm" data-aksi="dok-validasi" data-k="perbaikan">Minta perbaikan</button>`);
   if (ada('pengingat') && d.status_masa !== 'tanpa_batas') tombol.push(`<button class="btn btn-ghost btn-sm" data-aksi="dok-ingatkan">${ikon('surat', 15)} Kirim pengingat</button>`);
+  if (ada('perpanjangan') && d.status_masa !== 'tanpa_batas' && d.jenis !== 'Berita Acara') tombol.push(`<button class="btn btn-utama btn-sm" data-aksi="perp-buka" data-id="${d.id}">${ikon('surat', 15)} Kirim permohonan perpanjangan</button>`);
   if (ada('unggah') && ['MoU', 'MoA', 'IA'].includes(d.jenis)) tombol.push(`<a class="btn btn-ghost btn-sm" href="#/implementasi/baru?dok=${d.id}">${ikon('aktivitas', 15)} Laporkan implementasi</a>`);
   if (ada('unggah')) tombol.push(`<a class="btn btn-ghost btn-sm" href="#/dokumen/baru?induk=${d.id}">${ikon('plus', 15)} Dokumen turunan</a>`);
   if (ada('hapus')) tombol.push(`<button class="btn btn-ghost btn-sm" style="color:var(--bad)" data-aksi="dok-hapus">${ikon('sampah', 15)} Hapus</button>`);
@@ -364,3 +365,58 @@ KIRIM.dok = async f => {
     const r = await api('simpanDokumen', d); toast('Dokumen tersimpan', 'ok'); location.hash = '#/dokumen/lihat/' + r.id;
   } catch (e) { muatTombol(b, false); pesan.textContent = e.message; }
 };
+
+/* ===================== PERMOHONAN PERPANJANGAN ===================== */
+const KET_PERP = { segera: ['Belum berakhir', 'warn'], berakhir: ['Sudah berakhir', 'bad'], lama: ['Berakhir lebih dari 2 tahun: surat memuat permohonan maaf', 'bad'] };
+let PERP_ID = '';
+AKSI['perp-buka'] = t => bukaPerpanjangan(t.dataset.id);
+async function bukaPerpanjangan(id) {
+  PERP_ID = id;
+  const m = modal({ judul: 'Permohonan perpanjangan kerja sama', lebar: 780, isi: memuat(), tombol: [
+    { label: 'Batal', aksi: () => m.tutup() },
+    { label: 'Kirim email', kelas: 'btn-utama', aksi: () => kirimPerpanjangan(m, id) }] });
+  try { const r = await api('pratinjauPerpanjangan', { id }); m.isi.innerHTML = isiPerpanjangan(r); }
+  catch (e) { m.isi.innerHTML = `<div class="peringatan bad">${esc(e.message)}</div>`; }
+}
+function isiPerpanjangan(r) {
+  const d = r.dokumen, k = r.kontak, ket = KET_PERP[r.kategori] || ['', 'abu'];
+  const riwayat = r.riwayat.length ? `<div class="bag-judul">Pernah dikirim</div><ul class="garis-waktu">${r.riwayat.map(x => `<li><b>${esc(x.waktu)}</b> oleh ${esc(x.pelaku)}<div class="sub">${esc(x.detail)}</div></li>`).join('')}</ul>` : '';
+  return `<div class="pp"><p style="margin:0"><b>${esc(d.mitra_nama)}</b></p>
+    <div class="kecil" style="margin:2px 0 10px">${esc(d.jenis)} ${esc(d.nomor)}, berakhir ${tgl(d.tgl_berakhir)}</div>
+    <div style="margin-bottom:14px">${lencana(ket[0], ket[1])}</div>
+    ${d.ada_file ? '' : '<div class="peringatan bad" style="margin-bottom:12px">Dokumen ini belum memiliki berkas PDF, sehingga email tidak dapat dikirim. Unggah berkasnya lebih dulu lewat menu Ubah.</div>'}
+    <div class="tumpuk">
+      <div class="baris2">
+        <div class="medan"><label>Nama penerima di pihak mitra</label><input class="inp" id="pp-nama" value="${esc(k.nama)}" placeholder="Contoh: Prof. Chen Wei"></div>
+        <div class="medan"><label>Bahasa surat</label><select class="inp" id="pp-bhs" data-ubah="perp-segar"><option value="id" ${r.bahasa === 'id' ? 'selected' : ''}>Indonesia</option><option value="en" ${r.bahasa === 'en' ? 'selected' : ''}>English</option></select>
+        <div class="hint">Otomatis menurut cakupan mitra: ${r.bahasa_otomatis === 'en' ? 'English (luar negeri)' : 'Indonesia (dalam negeri)'}.</div></div>
+      </div>
+      <div class="medan"><label>Email penerima <span class="wajib">*</span></label><input class="inp" id="pp-email" value="${esc(k.email)}" placeholder="nama@mitra.ac.id">
+        <div class="hint">${k.email ? 'Diambil dari data mitra. Ubah bila perlu. Untuk lebih dari satu alamat, pisahkan dengan koma (maksimal 3).' : 'Mitra ini belum memiliki email kontak. Isi alamat email secara manual.'}</div></div>
+      <label class="centang"><input type="checkbox" id="pp-simpan" ${k.email ? '' : 'checked'}> Simpan email dan nama ini sebagai kontak mitra</label>
+      <div class="medan"><label>Catatan tambahan (opsional)</label><textarea class="inp" id="pp-cat" style="min-height:60px" placeholder="Contoh: Kami berencana mengunjungi kampus Bapak/Ibu pada bulan depan."></textarea>
+        <div class="hint">Tampil sebagai satu alinea tambahan sebelum informasi kontak.</div></div>
+    </div>
+    <div class="pp-kepala"><h4>Pratinjau email</h4><button type="button" class="btn btn-ghost btn-sm" data-aksi="perp-segar">Perbarui pratinjau</button></div>
+    <div class="pp-subjek"><span class="kecil">Subjek</span><div><b id="pp-subjek">${esc(r.subjek)}</b></div></div>
+    <div class="pp-surat" id="pp-surat">${r.isi_html}</div>
+    <p class="kecil" style="margin:10px 0 0">Lampiran: <b>${esc(r.nama_lampiran)}</b> (salinan dokumen ${esc(d.jenis)} dari sistem).${r.tembusan.length ? ' Salinan (CC) dikirim ke ' + esc(r.tembusan.join(', ')) + '.' : ''}</p>
+    ${riwayat}</div>`;
+}
+AKSI['perp-segar'] = async t => {
+  if (!$('#pp-nama')) return;
+  const b = t.tagName === 'BUTTON' ? t : null; muatTombol(b, true, 'Memperbarui');
+  try {
+    const r = await api('pratinjauPerpanjangan', { id: PERP_ID, nama: $('#pp-nama').value, bahasa: $('#pp-bhs').value, catatan: $('#pp-cat').value });
+    $('#pp-subjek').textContent = r.subjek; $('#pp-surat').innerHTML = r.isi_html;
+  } catch (e) { toast(e.message, 'bad'); } finally { muatTombol(b, false); }
+};
+async function kirimPerpanjangan(m, id) {
+  if (!$('#pp-email')) throw new Error('Data belum termuat. Tutup lalu buka kembali jendela ini.');
+  const d = { id, email: $('#pp-email').value.trim(), nama: $('#pp-nama').value, bahasa: $('#pp-bhs').value, catatan: $('#pp-cat').value, simpan: $('#pp-simpan').checked };
+  if (!d.email) throw new Error('Isi alamat email penerima di pihak mitra.');
+  if (!(await konfirmasi('Kirim permohonan perpanjangan', `Email akan dikirim ke ${d.email} beserta lampiran PDF dokumen. Pengiriman tidak dapat dibatalkan.`, 'Kirim sekarang'))) return;
+  const h = await api('kirimPerpanjangan', d);
+  S.mitra = null; m.tutup();
+  toast('Terkirim ke ' + h.terkirim_ke.join(', ') + (h.kontak_disimpan ? '. Kontak mitra diperbarui.' : ''), 'ok'); route(true);
+}

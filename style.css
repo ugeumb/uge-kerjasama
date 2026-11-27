@@ -284,3 +284,14 @@ iframe.pdf{width:100%;flex:1;min-height:70vh;border:0}
 .pasang-app:hover{background:var(--navy-700,#14325C)}
 .pasang-app:focus-visible{outline:3px solid var(--gold-500,#B58A2E);outline-offset:2px}
 @media print{.pasang-app{display:none}}
+
+/* Permohonan perpanjangan */
+.pp-kepala{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:22px 0 8px}
+.pp-kepala h4{margin:0;font-size:15px}
+.pp-subjek{padding:10px 12px;background:var(--navy-50);border:1px solid var(--line);border-bottom:0;border-radius:6px 6px 0 0}
+.pp-surat{border:1px solid var(--line);border-radius:0 0 6px 6px;background:#fff;padding:20px 22px;font-size:14px;line-height:1.7;max-height:340px;overflow:auto}
+.pp-surat a{color:var(--navy-700)}
+@media (max-width:640px){.pp-surat{padding:14px}}
+.perhatian-baris{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;padding:12px 20px;border-bottom:1px solid var(--line-2)}
+.daftar-hal .perhatian-baris a{display:block;flex:1 1 200px;min-width:0;padding:0;border:0;background:none}
+.perhatian-baris .btn{flex:none}
