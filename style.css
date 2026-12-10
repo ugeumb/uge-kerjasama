@@ -295,3 +295,14 @@ iframe.pdf{width:100%;flex:1;min-height:70vh;border:0}
 .perhatian-baris{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;padding:12px 20px;border-bottom:1px solid var(--line-2)}
 .daftar-hal .perhatian-baris a{display:block;flex:1 1 200px;min-width:0;padding:0;border:0;background:none}
 .perhatian-baris .btn{flex:none}
+
+/* Screening isi dokumen */
+.scr{margin-top:14px;border:1px solid var(--line);border-radius:8px;background:#fff;padding:14px 16px}
+.scr-info{background:var(--navy-50)}
+.scr-kepala{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
+.scr-kepala h4{margin:0;font-size:15px}
+.scr-b{display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap;padding:10px 12px;border-radius:6px;margin-top:8px;border-left:4px solid var(--line)}
+.scr-b.ok{background:var(--ok-bg);border-left-color:var(--ok)}.scr-b.warn{background:var(--warn-bg);border-left-color:var(--warn)}.scr-b.info{background:var(--info-bg);border-left-color:var(--info)}
+.scr-induk{display:flex;gap:10px;justify-content:space-between;align-items:center;padding:8px 0;border-top:1px solid rgba(0,0,0,.08)}
+.angka-besar{font-family:var(--f-display);font-size:32px;font-weight:600;color:var(--navy-900)}
+.bar-prog{height:8px;background:var(--line-2);border-radius:4px;margin:12px 0;overflow:hidden}.bar-prog span{display:block;height:100%;background:var(--navy-700);transition:width .3s}

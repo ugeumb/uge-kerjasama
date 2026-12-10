@@ -60,6 +60,7 @@ async function api(aksi, data = {}) {
   try { res = await fetch(KONFIG.API_URL, { method: 'POST', body: JSON.stringify({ aksi, data, token: S.token }) }); }
   catch (e) { throw new Error('Tidak dapat terhubung ke server. Periksa koneksi internet Anda.'); }
   try { j = await res.json(); } catch (e) { throw new Error('Server memberi jawaban yang tidak dapat dibaca. Coba lagi beberapa saat.'); }
+  if (j.token_baru && S.token) simpanToken(j.token_baru); // sesi bergulir: tetap masuk selama aplikasi dipakai
   if (!j.ok) {
     const err = new Error(j.pesan || 'Terjadi kesalahan.'); err.kode = j.kode;
     if (j.kode === 'SESI' && S.token) keluar(true);
@@ -334,6 +335,7 @@ function mulaiAplikasi() {
   const menu = [{ h: '#/beranda', t: 'Beranda', i: 'beranda' }, { g: 'Pengelolaan' },
     { h: '#/dokumen', t: 'Dokumen kerja sama', i: 'dokumen' }, { h: '#/implementasi', t: 'Implementasi', i: 'aktivitas' }, { h: '#/mitra', t: 'Mitra', i: 'mitra' }];
   if (ada('pengingat')) menu.push({ h: '#/pengingat', t: 'Pengingat', i: 'lonceng' });
+  if (ada('kelola')) menu.push({ h: '#/screening', t: 'Periksa jenis dokumen', i: 'cek' });
   if (ada('pengguna')) menu.push({ g: 'Administrasi' }, { h: '#/pengguna', t: 'Pengguna', i: 'pengguna', nb: 1 }, { h: '#/unit', t: 'Unit dan fakultas', i: 'unit' });
   if (ada('log')) menu.push({ h: '#/log', t: 'Log aktivitas', i: 'log' });
   $('#app').innerHTML = `<div class="shell"><aside class="sisi" id="sisi">
@@ -352,7 +354,7 @@ function mulaiAplikasi() {
 AKSI['buka-nav'] = () => document.body.classList.add('nav-buka');
 AKSI['tutup-nav'] = () => document.body.classList.remove('nav-buka');
 
-const JUDUL_RUTE = { beranda: 'Beranda', dokumen: 'Dokumen kerja sama', implementasi: 'Implementasi', mitra: 'Mitra', pengingat: 'Pengingat', pengguna: 'Pengguna', unit: 'Unit dan fakultas', log: 'Log aktivitas', profil: 'Profil saya' };
+const JUDUL_RUTE = { beranda: 'Beranda', dokumen: 'Dokumen kerja sama', implementasi: 'Implementasi', mitra: 'Mitra', pengingat: 'Pengingat', screening: 'Periksa jenis dokumen', pengguna: 'Pengguna', unit: 'Unit dan fakultas', log: 'Log aktivitas', profil: 'Profil saya' };
 
 async function route(paksa) {
   if (!S.user) return;
@@ -381,6 +383,7 @@ async function route(paksa) {
     else if (nama === 'implementasi') await pgImplementasi(el);
     else if (nama === 'mitra') await pgMitra(el);
     else if (nama === 'pengingat' && ada('pengingat')) await pgPengingat(el);
+    else if (nama === 'screening' && ada('kelola')) await pgScreening(el);
     else if (nama === 'pengguna' && ada('pengguna')) await pgPengguna(el);
     else if (nama === 'unit' && ada('pengguna')) await pgUnit(el);
     else if (nama === 'log' && ada('log')) await pgLog(el);

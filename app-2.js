@@ -289,7 +289,7 @@ async function pgFormDok(el, id, indukAwal) {
   let L = {}, mitraAwal = '';
   if (id) { const r = await api('detailDokumen', { id }); L = r.dokumen; if (!L.bisa_ubah) throw new Error('Dokumen ini tidak dapat Anda ubah. Hubungi Admin Utama UGE.'); }
   else if (indukAwal) { try { const r = await api('detailDokumen', { id: indukAwal }); mitraAwal = r.dokumen.mitra_id; } catch (e) { /* abaikan */ } }
-  S.formDok = { id: id || '', induk: L.induk_id || indukAwal || '' };
+  S.formDok = { id: id || '', induk: L.induk_id || indukAwal || '', adaFile: !!(id && L.ada_file), kb: null }; S.scr = null; S.scrKunci = '';
   const O = S.opsi.daftar, bidangDipilih = (L.bidang || '').split('; '), jenisDipilih = L.jenis || '';
   const unitList = (id && ada('kelola')) ? S.opsi.unit : unitBoleh();
   const unitPilih = L.unit_id || (unitList.length === 1 ? unitList[0].id : '');
@@ -322,7 +322,9 @@ async function pgFormDok(el, id, indukAwal) {
       <div class="baris3"><div class="medan"><label>Nama <span class="wajib">*</span></label><input class="inp" name="pic_nama" value="${esc(L.pic_nama || (id ? '' : u.nama))}"></div><div class="medan"><label>Email <span class="wajib">*</span></label><input class="inp" type="email" name="pic_email" value="${esc(L.pic_email || (id ? '' : u.email))}"></div><div class="medan"><label>WhatsApp</label><input class="inp" name="pic_wa" value="${esc(L.pic_wa || (id ? '' : u.wa))}"></div></div></div></section>
     <section class="bagian"><h3>Berkas dokumen<small>Format PDF, maksimal ${S.opsi.maks_pdf_mb} MB. Gunakan hasil pindai yang sudah ditandatangani kedua pihak.</small></h3><div class="isi-b">
       <label class="kotak-berkas" for="berkas"><span style="color:var(--navy-700)">${ikon('unggah', 26)}</span><span><span class="nama" id="nama-berkas">${id && L.ada_file ? 'Berkas saat ini: ' + esc(L.file_nama) : 'Pilih berkas PDF'}</span><br><span class="hint">${id ? 'Pilih berkas baru hanya jika ingin menggantinya.' : 'Klik untuk memilih berkas dari perangkat Anda.'}</span></span></label>
-      <input type="file" id="berkas" accept="application/pdf,.pdf" data-ubah="dok-berkas" style="position:absolute;opacity:0;width:1px;height:1px"></div></section>
+      <input type="file" id="berkas" accept="application/pdf,.pdf" data-ubah="dok-berkas" style="position:absolute;opacity:0;width:1px;height:1px">
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" class="btn btn-ghost btn-sm" data-aksi="scr-jalan">${ikon('cari', 15)} Periksa kesesuaian isi dokumen</button><span class="hint">Sistem membaca isi PDF untuk mencocokkan jenis dokumen, mitra, dan mencarikan dokumen induk. Berjalan otomatis setelah berkas dipilih.</span></div>
+      <div id="w-screening"></div></div></section>
     ${ada('kerma') ? `<section class="bagian"><h3>Pelaporan KERMA Dikti</h3><div class="isi-b"><label class="centang"><input type="checkbox" name="kerma_status" ${L.kerma_status === '1' ? 'checked' : ''}> Dokumen ini sudah diunggah ke Website KERMA Dikti</label></div></section>` : ''}
     <div class="bar-aksi"><span class="pesan" id="f-pesan" role="alert"></span><a class="btn btn-ghost" href="#/dokumen${id ? '/lihat/' + id : ''}">Batal</a><button class="btn btn-utama" type="submit">${ikon('cek')} ${id ? 'Simpan perubahan' : 'Simpan dokumen'}</button></div></form>`;
   const kb = pasangKombo($('#k-mitra'), {
@@ -330,6 +332,7 @@ async function pgFormDok(el, id, indukAwal) {
     tambah: { label: 'Buat mitra baru', aksi: (nama, pilih) => bukaModalMitra({ nama }, m => pilih({ id: m.id, teks: m.nama, sub: '' })) },
     onPilih: () => muatInduk()
   });
+  S.formDok.kb = kb;
   const m0 = S.mitra.find(m => m.id === (L.mitra_id || mitraAwal)); if (m0) kb.atur(mitraItem(m0));
 }
 async function muatInduk() {
@@ -348,7 +351,7 @@ async function muatInduk() {
 AKSI['dok-jenis'] = t => { $('#w-jenis-lain').hidden = t.value !== 'Lainnya'; muatInduk(); };
 AKSI['dok-ttd'] = t => { const f = t.form; if (!f.elements.tgl_mulai.value) f.elements.tgl_mulai.value = t.value; };
 AKSI['dok-tb'] = t => { const x = t.form.elements.tgl_berakhir; x.disabled = t.checked; if (t.checked) x.value = ''; };
-AKSI['dok-berkas'] = t => { const f = t.files[0]; $('#nama-berkas').textContent = f ? `${f.name} (${ukuranBerkas(f.size)})` : 'Pilih berkas PDF'; };
+AKSI['dok-berkas'] = t => { const f = t.files[0]; $('#nama-berkas').textContent = f ? `${f.name} (${ukuranBerkas(f.size)})` : 'Pilih berkas PDF'; S.scrKunci = ''; if (f) jalankanScreening(); else if ($('#w-screening')) $('#w-screening').innerHTML = ''; };
 AKSI.durasi = t => {
   const f = $('#form-dok'), mulai = f.elements.tgl_mulai.value || f.elements.tgl_ttd.value;
   if (!mulai) return toast('Isi tanggal penandatanganan terlebih dahulu', 'bad');
@@ -364,6 +367,83 @@ KIRIM.dok = async f => {
     d.file = await bacaPdf($('#berkas').files[0]);
     const r = await api('simpanDokumen', d); toast('Dokumen tersimpan', 'ok'); location.hash = '#/dokumen/lihat/' + r.id;
   } catch (e) { muatTombol(b, false); pesan.textContent = e.message; }
+};
+
+/* ===================== SCREENING ISI DOKUMEN ===================== */
+let SCR_N = 0;
+async function jalankanScreening(ulang) {
+  const f = $('#form-dok'), w = $('#w-screening'); if (!f || !w) return;
+  const berkas = $('#berkas').files[0];
+  if (!berkas && !S.formDok.adaFile) { toast('Pilih berkas PDF terlebih dahulu', 'bad'); return; }
+  const n = ++SCR_N, pakaiKunci = ulang === true && S.scrKunci;
+  w.innerHTML = `<div class="scr"><div class="memuat" style="padding:6px 0"><div class="spin"></div><span>${pakaiKunci ? 'Memperbarui hasil' : 'Membaca isi dokumen. Berkas hasil pindai bisa memerlukan waktu hingga satu menit'}</span></div></div>`;
+  const dasar = { mitra_id: f.elements.mitra_id.value, jenis: f.elements.jenis.value, jenis_lain: f.elements.jenis_lain.value, unit_id: f.elements.unit_id.value, kecuali: S.formDok.id };
+  try {
+    let r;
+    if (pakaiKunci) {
+      try { r = await api('screeningDokumen', Object.assign({ kunci_teks: S.scrKunci }, dasar)); }
+      catch (e) { if (e.kode !== 'KUNCI') throw e; S.scrKunci = ''; }
+    }
+    if (!r) {
+      const file = berkas ? await bacaPdf(berkas) : null;
+      r = await api('screeningDokumen', Object.assign({ file, id: file ? '' : S.formDok.id }, dasar));
+    }
+    if (n !== SCR_N || !$('#w-screening')) return;
+    S.scr = r; S.scrKunci = r.kunci_teks || ''; w.innerHTML = isiScreening(r); await autoInduk();
+  } catch (e) { if (n === SCR_N && $('#w-screening')) w.innerHTML = `<div class="peringatan bad">${esc(e.message)}</div>`; }
+}
+function isiScreening(r) {
+  if (!r.terbaca) return `<div class="scr scr-info"><b>Isi dokumen belum dapat diperiksa</b><p>${esc((r.catatan || [])[0] || '')}</p><button type="button" class="btn btn-ghost btn-sm" data-aksi="scr-jalan">Coba lagi</button></div>`;
+  const j = r.jenis_terdeteksi, b = [];
+  const baris = (jenis, judul, isi, tombol) => `<div class="scr-b ${jenis}"><div><b>${judul}</b><div class="sub">${isi}</div></div>${tombol || ''}</div>`;
+  if (j) {
+    b.push(r.cocok === false
+      ? baris('warn', 'Jenis dokumen tidak sesuai', `Isi dokumen terbaca sebagai <b>${esc(j.label)}</b> (keyakinan ${esc(j.keyakinan)}), ${esc(j.bukti)}. Anda memilih <b>${esc(r.jenis_dipilih || 'belum ada')}</b>.${j.kode === 'PKS' ? ' PKS dicatat sebagai MoA.' : ''}`,
+        `<button type="button" class="btn btn-utama btn-sm" data-aksi="scr-jenis" data-j="${esc(j.sistem)}">Ubah jenis ke ${esc(j.sistem)}</button>`)
+      : r.cocok === null
+        ? baris('info', 'Jenis dokumen terdeteksi', `Isi dokumen terbaca sebagai <b>${esc(j.label)}</b>, ${esc(j.bukti)}.`, `<button type="button" class="btn btn-utama btn-sm" data-aksi="scr-jenis" data-j="${esc(j.sistem)}">Pilih ${esc(j.sistem)}</button>`)
+        : baris('ok', 'Jenis dokumen sesuai', `Isi dokumen terbaca sebagai <b>${esc(j.label)}</b>, ${esc(j.bukti)}.`));
+  } else b.push(baris('info', 'Jenis dokumen tidak dapat dipastikan', 'Penanda jenis tidak ditemukan pada bagian judul. Pastikan jenis yang Anda pilih sudah benar.'));
+  if (r.mitra_cocok === false) b.push(baris('warn', 'Nama mitra perlu diperiksa', 'Nama mitra yang dipilih tidak ditemukan pada isi dokumen. Dokumen bisa memakai singkatan, tetapi pastikan mitranya benar.'));
+  else if (r.mitra_cocok === true) b.push(baris('ok', 'Mitra sesuai', 'Nama mitra yang dipilih ditemukan pada isi dokumen.'));
+  else if (r.mitra_terdeteksi) b.push(r.mitra_terdeteksi.length
+    ? baris('info', 'Mitra terdeteksi', 'Nama mitra pada dokumen cocok dengan daftar mitra.', r.mitra_terdeteksi.map(m => `<button type="button" class="btn btn-ghost btn-sm" data-aksi="scr-mitra" data-id="${esc(m.id)}">Pilih ${esc(m.nama)}</button>`).join(' '))
+    : baris('info', 'Mitra belum terdeteksi', 'Tidak ada mitra pada daftar yang cocok dengan isi dokumen. Pilih mitra secara manual, atau buat mitra baru.'));
+  if (!r.umb_terdeteksi) b.push(baris('warn', 'Pihak UMB tidak terdeteksi', 'Nama "Universitas Muhammadiyah Bengkulu" tidak ditemukan pada isi dokumen. Pastikan berkas yang dipilih benar.'));
+  const I = r.induk;
+  if (I && I.perlu) {
+    const syarat = I.syarat.join(' atau ');
+    if (!I.mitra_id) b.push(baris('info', 'Dokumen induk', `${esc(I.untuk_jenis)} merupakan turunan dari ${esc(syarat)}. Pilih mitra agar sistem dapat mencarikan dokumen induknya.`));
+    else if (!I.kandidat.length) b.push(baris('warn', 'Dokumen induk belum ada', `Belum ada ${esc(syarat)} yang tercatat untuk mitra ini. Unggah ${esc(syarat)} terlebih dahulu karena ${esc(I.untuk_jenis)} merupakan turunannya.`));
+    else b.push(`<div class="scr-b ${I.yakin ? 'ok' : 'info'}" style="display:block"><b>Dokumen induk (${esc(syarat)})</b><div class="sub" style="margin-bottom:8px">Kandidat dari mitra yang sama, diurutkan menurut kecocokan.</div>${I.kandidat.map((k, i) => `<div class="scr-induk"><div><b>${esc(k.jenis)} ${esc(k.nomor)}</b>${i === 0 && I.yakin ? ' ' + lencana('Disarankan', 'ok') : ''}<div class="sub">${esc(k.unit_nama)}, ${esc(k.alasan.join('; '))}</div></div><button type="button" class="btn btn-ghost btn-sm" data-aksi="scr-induk" data-id="${esc(k.id)}">Pakai</button></div>`).join('')}</div>`);
+  }
+  return `<div class="scr"><div class="scr-kepala"><h4>Hasil pemeriksaan isi dokumen</h4><button type="button" class="btn btn-teks btn-sm" data-aksi="scr-ulang">Periksa ulang</button></div>${b.join('')}<p class="hint" style="margin:8px 0 0">Ini saran otomatis dari pembacaan teks dokumen. Periksa kembali sebelum menyimpan.</p></div>`;
+}
+async function autoInduk() {
+  const r = S.scr, f = $('#form-dok');
+  if (!r || !f || !r.induk || !r.induk.perlu || !r.induk.yakin || !r.induk.kandidat.length) return;
+  if (f.elements.jenis.value !== r.induk.untuk_jenis) return;
+  const sel = f.elements.induk_id; if (!sel || sel.value) return;
+  const k = r.induk.kandidat[0]; if (![...sel.options].some(o => o.value === k.id)) return;
+  sel.value = k.id; S.formDok.induk = k.id; toast(`Dokumen induk dipilih otomatis: ${k.jenis} ${k.nomor}. Periksa kembali.`, 'ok');
+}
+AKSI['scr-jalan'] = () => jalankanScreening();
+AKSI['scr-ulang'] = () => jalankanScreening(true);
+AKSI['scr-jenis'] = async t => {
+  const f = $('#form-dok'), rb = f && f.querySelector(`input[name=jenis][value="${t.dataset.j}"]`); if (!rb) return;
+  rb.checked = true; $('#w-jenis-lain').hidden = true; S.formDok.induk = '';
+  await muatInduk();
+  if (S.scr) { S.scr.cocok = true; S.scr.jenis_dipilih = t.dataset.j; $('#w-screening').innerHTML = isiScreening(S.scr); }
+  toast('Jenis dokumen diubah ke ' + t.dataset.j, 'ok'); await autoInduk();
+};
+AKSI['scr-mitra'] = async t => {
+  const m = S.mitra.find(x => x.id === t.dataset.id), kb = S.formDok.kb; if (!m || !kb) return;
+  kb.atur(mitraItem(m)); await muatInduk(); jalankanScreening(true);
+};
+AKSI['scr-induk'] = t => {
+  const sel = $('#form-dok').elements.induk_id;
+  if (!sel || ![...sel.options].some(o => o.value === t.dataset.id)) return toast('Jenis dokumen yang dipilih belum sesuai dengan hasil pemeriksaan, sehingga dokumen ini belum bisa dipilih sebagai induk.', 'bad');
+  sel.value = t.dataset.id; S.formDok.induk = t.dataset.id; toast('Dokumen induk dipilih', 'ok');
 };
 
 /* ===================== PERMOHONAN PERPANJANGAN ===================== */

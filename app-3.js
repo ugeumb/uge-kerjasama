@@ -299,3 +299,75 @@ KIRIM.sandi = async f => {
   const b = $('button[type=submit]', f), g = $('#s-galat'); g.hidden = true; muatTombol(b, true, 'Menyimpan');
   try { await api('gantiSandi', dataForm(f)); f.reset(); toast('Kata sandi diperbarui', 'ok'); } catch (e) { g.hidden = false; g.textContent = e.message; } finally { muatTombol(b, false); }
 };
+
+
+/* ===================== PERIKSA JENIS DOKUMEN (SCREENING MASSAL) ===================== */
+const HASIL_SCR = { sesuai: ['Sesuai', 'ok'], tidak_sesuai: ['Tidak sesuai', 'warn'], tidak_pasti: ['Jenis tidak pasti', 'info'], tidak_terbaca: ['Tidak terbaca', 'abu'] };
+let SM_TAB = 'tindakan', SM_JALAN = false, SM_BERHENTI = false;
+const smTindakan = b => !b.keputusan && (b.hasil === 'tidak_sesuai' || !!b.induk_saran);
+const smOtomatis = b => !b.keputusan && ((b.hasil === 'tidak_sesuai' && b.keyakinan === 'tinggi') || b.induk_yakin === '1');
+async function pgScreening(el) {
+  S.hal = 'screening'; el.innerHTML = memuat();
+  S.scrDaftar = await api('daftarScreening'); renderScreening(el);
+}
+function renderScreening(el) {
+  el = el || $('#isi'); if (!el || S.hal !== 'screening') return;
+  const r = S.scrDaftar, b = r.baris, sudah = r.dengan_berkas - r.belum_diperiksa;
+  const kelompok = { tindakan: b.filter(smTindakan), sesuai: b.filter(x => !x.keputusan && !smTindakan(x) && x.hasil === 'sesuai'), manual: b.filter(x => !x.keputusan && !smTindakan(x) && x.hasil !== 'sesuai'), selesai: b.filter(x => x.keputusan) };
+  const oto = b.filter(smOtomatis).length;
+  const tab = [['tindakan', 'Perlu tindakan'], ['sesuai', 'Sudah sesuai'], ['manual', 'Periksa manual'], ['selesai', 'Selesai']];
+  const daftar = kelompok[SM_TAB];
+  el.innerHTML = judulHal('Periksa jenis dokumen', 'Sistem membaca isi seluruh dokumen yang sudah diunggah, lalu mencocokkan jenisnya (MoU, MoA, IA) dan mencarikan dokumen induknya.',
+    (r.belum_diperiksa ? `<button class="btn btn-utama" data-aksi="sm-mulai" ${SM_JALAN ? 'disabled' : ''}>${ikon('cari')} Periksa ${r.belum_diperiksa} dokumen yang belum</button>` : '') +
+    (oto ? `<button class="btn btn-ghost" data-aksi="sm-massal">${ikon('cek')} Terapkan ${oto} saran berkeyakinan tinggi</button>` : '')) +
+    `<div class="grid g3 mb"><div class="panel"><div class="panel-isi"><div class="kecil">Dokumen berkas PDF</div><div class="angka-besar">${r.dengan_berkas}</div><div class="sub">dari ${r.total} dokumen tercatat</div></div></div>
+      <div class="panel"><div class="panel-isi"><div class="kecil">Sudah diperiksa</div><div class="angka-besar">${sudah}</div><div class="sub">${r.belum_diperiksa} belum diperiksa</div></div></div>
+      <div class="panel"><div class="panel-isi"><div class="kecil">Perlu tindakan</div><div class="angka-besar" style="color:var(--warn)">${kelompok.tindakan.length}</div><div class="sub">jenis tidak sesuai atau induk belum terhubung</div></div></div></div>
+    <div id="sm-progres"></div>
+    <section class="panel"><div class="alat"><div class="pilih-chip" id="sm-tab">${tab.map(x => `<label><input type="radio" name="smtab" value="${x[0]}" data-ubah="sm-tab" ${SM_TAB === x[0] ? 'checked' : ''}><span>${x[1]} (${kelompok[x[0]].length})</span></label>`).join('')}</div></div>
+    ${daftar.length ? `<div class="tbl-wrap"><table class="tabel"><thead><tr><th>Mitra dan dokumen</th><th>Jenis tercatat</th><th>Hasil pemeriksaan</th><th>Dokumen induk</th><th></th></tr></thead><tbody>${daftar.map(x => {
+      const h = HASIL_SCR[x.hasil];
+      return `<tr><td><a class="tautan" href="#/dokumen/lihat/${x.id}">${esc(x.mitra_nama)}</a><div class="sub">${esc(x.nomor)}, ${esc(x.unit_nama)}</div></td>
+        <td>${lencana(x.jenis, 'emas')}</td>
+        <td>${lencana(h[0], h[1])}${x.hasil === 'tidak_sesuai' ? `<div class="sub">Terbaca sebagai <b>${esc(x.sistem)}</b> (keyakinan ${esc(x.keyakinan)})</div>` : ''}${x.mitra_cocok === '0' ? '<div class="sub" style="color:var(--bad)">Nama mitra tidak ditemukan di isi dokumen</div>' : ''}</td>
+        <td>${x.induk_sekarang ? esc(x.induk_sekarang) : '<span class="kecil">Belum ada</span>'}${x.induk_saran ? `<div class="sub">Saran: <b>${esc(x.induk_ket)}</b>${x.induk_yakin ? '' : ' (kurang pasti)'}</div>` : ''}${x.keputusan ? `<div class="sub">${x.keputusan === 'diterapkan' ? 'Saran diterapkan' : 'Diabaikan'}</div>` : ''}</td>
+        <td style="white-space:nowrap">${smTindakan(x) ? `<button class="btn btn-utama btn-sm" data-aksi="sm-terapkan" data-id="${x.id}">Terapkan</button> ` : ''}${!x.keputusan ? `<button class="btn btn-ghost btn-sm" data-aksi="sm-abaikan" data-id="${x.id}">Abaikan</button> ` : ''}<button class="btn btn-teks btn-sm" data-aksi="sm-ulang" data-id="${x.id}" title="Baca ulang berkas ini">Periksa ulang</button></td></tr>`;
+    }).join('')}</tbody></table></div>` : '<div class="kosong">Tidak ada dokumen pada kelompok ini.</div>'}</section>
+    <p class="kecil" style="margin-top:12px">Hasil bersifat saran dari pembacaan teks dokumen. Dokumen hasil pindai yang buram bisa tidak terbaca, dan pada kelompok "Periksa manual" jenisnya perlu dicek langsung. Setelah koreksi diterapkan, dokumen lain yang bergantung padanya dapat diperiksa ulang agar saran induknya diperbarui.</p>`;
+}
+AKSI['sm-tab'] = t => { SM_TAB = t.value; renderScreening(); };
+async function segarSM() { S.scrDaftar = await api('daftarScreening'); renderScreening(); }
+AKSI['sm-mulai'] = async () => {
+  if (SM_JALAN) return; SM_JALAN = true; SM_BERHENTI = false; let selesai = 0;
+  const total = S.scrDaftar.belum_diperiksa;
+  const tampil = () => { const w = $('#sm-progres'); if (w) w.innerHTML = `<div class="panel mb"><div class="panel-isi"><div class="memuat" style="padding:0"><div class="spin"></div><span>Memeriksa dokumen ${Math.min(selesai + 1, total)} dari ${total}. Biarkan halaman ini tetap terbuka.</span></div><div class="bar-prog"><span style="width:${Math.round(selesai / total * 100)}%"></span></div><button class="btn btn-ghost btn-sm" data-aksi="sm-henti">Hentikan</button></div></div>`; };
+  try {
+    while (!SM_BERHENTI && S.hal === 'screening') { tampil(); const r = await api('screeningMassal', { maks: 3 }); selesai += r.diproses; if (!r.diproses || !r.sisa) break; }
+    toast(`${selesai} dokumen selesai diperiksa`, 'ok');
+  } catch (e) { toast(e.message, 'bad'); }
+  finally { SM_JALAN = false; if (S.hal === 'screening') await segarSM(); }
+};
+AKSI['sm-henti'] = () => { SM_BERHENTI = true; toast('Dihentikan setelah dokumen yang sedang diproses selesai'); };
+AKSI['sm-ulang'] = async t => {
+  const m = toast('Membaca ulang berkas', '', true);
+  try { await api('screeningMassal', { id: t.dataset.id }); await segarSM(); toast('Pemeriksaan diperbarui', 'ok'); } catch (e) { toast(e.message, 'bad'); } finally { m.tutup(); }
+};
+AKSI['sm-abaikan'] = async t => { try { await api('putuskanScreening', { id: t.dataset.id, keputusan: 'abaikan' }); await segarSM(); } catch (e) { toast(e.message, 'bad'); } };
+AKSI['sm-terapkan'] = async t => {
+  const x = S.scrDaftar.baris.find(b => b.id === t.dataset.id); if (!x) return;
+  const ubah = [x.hasil === 'tidak_sesuai' ? `jenis dokumen diubah dari ${x.jenis} menjadi ${x.sistem}` : '', x.induk_saran ? `dokumen induk dihubungkan ke ${x.induk_ket}` : ''].filter(Boolean).join(', dan ');
+  if (!(await konfirmasi('Terapkan saran', `Untuk ${x.mitra_nama} (${x.nomor}): ${ubah}.`, 'Terapkan'))) return;
+  try {
+    const r = await api('putuskanScreening', { id: x.id, keputusan: 'terapkan' });
+    toast('Diterapkan: ' + r.perubahan + (r.turunan_perlu_dicek ? '. Ada dokumen turunan yang perlu dicek.' : ''), 'ok'); await segarSM();
+  } catch (e) { toast(e.message, 'bad'); }
+};
+AKSI['sm-massal'] = async () => {
+  const n = S.scrDaftar.baris.filter(smOtomatis).length;
+  if (!(await konfirmasi('Terapkan saran berkeyakinan tinggi', `${n} dokumen akan dikoreksi: jenis yang jelas tidak sesuai diperbaiki dan dokumen induk yang pasti dihubungkan. Saran yang kurang pasti tidak ikut diterapkan. Perubahan tercatat di riwayat tiap dokumen.`, 'Terapkan semua'))) return;
+  const m = toast('Menerapkan saran', '', true);
+  try {
+    const r = await api('terapkanMassalScreening', {});
+    toast(`${r.diterapkan} dokumen dikoreksi${r.dilewati ? `, ${r.dilewati} dilewati karena data sudah berubah` : ''}${r.turunan_perlu_dicek ? `. ${r.turunan_perlu_dicek} dokumen punya turunan yang perlu dicek.` : ''}`, 'ok'); await segarSM();
+  } catch (e) { toast(e.message, 'bad'); } finally { m.tutup(); }
+};
