@@ -24,24 +24,75 @@
 <script src="app-1.js"></script>
 <script src="app-2.js"></script>
 <script src="app-3.js"></script>
+<script src="docgen-isi.js"></script>
+<script src="docgen-render.js"></script>
+<script src="app-4.js"></script>
+<script src="app-5.js"></script>
+<script src="app-6.js"></script>
+<script src="app-7.js"></script>
 <script>mulai();</script>
 <script>
-/* Pemasangan sebagai aplikasi (PWA) */
-if ('serviceWorker' in navigator) window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+/* Pemasangan sebagai aplikasi (PWA) dan pembaruan otomatis */
 (function () {
-  var tunda = null, tombol = null;
   var terpasang = function () { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; };
-  window.addEventListener('beforeinstallprompt', function (e) {
-    e.preventDefault(); if (terpasang()) return; tunda = e;
-    tombol = document.createElement('button'); tombol.type = 'button'; tombol.className = 'pasang-app';
-    tombol.textContent = 'Pasang aplikasi'; tombol.setAttribute('aria-label', 'Pasang LAPKERMA sebagai aplikasi');
-    tombol.addEventListener('click', function () {
-      if (!tunda) return; tunda.prompt();
-      tunda.userChoice.then(function () { tunda = null; if (tombol) { tombol.remove(); tombol = null; } });
+  var ua = navigator.userAgent || '';
+  var iOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var macSafari = !iOS && /Macintosh/.test(ua) && /Safari/.test(ua) && !/Chrome|Chromium|Edg|OPR|Firefox/.test(ua);
+
+  /* ---- pembaruan: selalu cari versi terbaru saat dibuka, saat kembali ke aplikasi, dan berkala ---- */
+  var sudahAda = !!(navigator.serviceWorker && navigator.serviceWorker.controller), muatUlang = false;
+  function bannerBaru() {
+    if (document.getElementById('banner-baru')) return;
+    var b = document.createElement('div'); b.id = 'banner-baru'; b.className = 'banner-baru'; b.setAttribute('role', 'status');
+    b.innerHTML = '<span>Versi baru LAPKERMA sudah siap.</span><button type="button">Muat ulang</button>';
+    b.querySelector('button').onclick = function () { location.reload(); };
+    document.body.appendChild(b);
+  }
+  function sedangMengetik() {
+    var a = document.activeElement; if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && (a.value || '').length) return true;
+    return !!document.querySelector('.kotak, .laci');   /* jendela isian terbuka */
+  }
+  function terapkan() {
+    if (muatUlang) return; muatUlang = true;
+    if (!sedangMengetik()) location.reload(); else { muatUlang = false; bannerBaru(); }
+  }
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.addEventListener('controllerchange', function () { if (sudahAda) terapkan(); sudahAda = true; });
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) {
+        var cek = function () { try { reg.update(); } catch (e) {} };
+        cek();
+        document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') cek(); });
+        window.addEventListener('focus', cek); window.addEventListener('online', cek);
+        setInterval(cek, 20 * 60 * 1000);
+        if (reg.waiting && navigator.serviceWorker.controller) reg.waiting.postMessage('ambil-alih');
+      }).catch(function () {});
     });
-    document.body.appendChild(tombol);
+  }
+
+  /* ---- tombol pasang ---- */
+  var tunda = null, tombol = null;
+  function buatTombol(teks, aksi) {
+    if (tombol || terpasang()) return;
+    tombol = document.createElement('button'); tombol.type = 'button'; tombol.className = 'pasang-app'; tombol.textContent = teks;
+    tombol.setAttribute('aria-label', 'Pasang LAPKERMA sebagai aplikasi'); tombol.addEventListener('click', aksi); document.body.appendChild(tombol);
+  }
+  function lepas() { tunda = null; if (tombol) { tombol.remove(); tombol = null; } }
+  function petunjuk() {
+    var isi = iOS ? '<li>Buka halaman ini di <b>Safari</b> (bukan di dalam aplikasi lain).</li><li>Ketuk tombol <b>Bagikan</b> (kotak dengan panah ke atas).</li><li>Pilih <b>Tambah ke Layar Utama</b>, lalu ketuk <b>Tambah</b>.</li>'
+      : '<li>Di Safari, buka menu <b>Berkas</b> (File) lalu pilih <b>Tambahkan ke Dock</b>.</li><li>Di Chrome atau Edge, klik ikon pasang di kanan kolom alamat, atau menu titik tiga lalu <b>Pasang LAPKERMA</b>.</li>';
+    var w = document.createElement('div'); w.className = 'petunjuk-pasang'; w.setAttribute('role', 'dialog');
+    w.innerHTML = '<div class="pp-kotak"><b>Cara memasang LAPKERMA</b><ol>' + isi + '</ol><button type="button">Mengerti</button></div>';
+    w.onclick = function (e) { if (e.target === w || e.target.tagName === 'BUTTON') w.remove(); }; document.body.appendChild(w);
+  }
+  window.addEventListener('beforeinstallprompt', function (e) {   /* Android, Windows, Linux, Chrome/Edge di Mac */
+    e.preventDefault(); if (terpasang()) return; tunda = e;
+    buatTombol('Pasang aplikasi', function () { if (!tunda) return; tunda.prompt(); tunda.userChoice.then(lepas); });
   });
-  window.addEventListener('appinstalled', function () { tunda = null; if (tombol) { tombol.remove(); tombol = null; } });
+  window.addEventListener('appinstalled', lepas);
+  window.addEventListener('load', function () {   /* iPhone, iPad, dan Safari di Mac tidak punya dialog pasang otomatis */
+    setTimeout(function () { if ((iOS || macSafari) && !terpasang() && !tunda) buatTombol(iOS ? 'Pasang di iPhone' : 'Pasang di Mac', petunjuk); }, 1500);
+  });
 })();
 </script>
 </body>

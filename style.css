@@ -306,3 +306,103 @@ iframe.pdf{width:100%;flex:1;min-height:70vh;border:0}
 .scr-induk{display:flex;gap:10px;justify-content:space-between;align-items:center;padding:8px 0;border-top:1px solid rgba(0,0,0,.08)}
 .angka-besar{font-family:var(--f-display);font-size:32px;font-weight:600;color:var(--navy-900)}
 .bar-prog{height:8px;background:var(--line-2);border-radius:4px;margin:12px 0;overflow:hidden}.bar-prog span{display:block;height:100%;background:var(--navy-700);transition:width .3s}
+
+/* ===== Kirim perpanjangan massal ===== */
+.grid.g4{grid-template-columns:repeat(4,1fr)}
+@media (max-width:900px){.grid.g4{grid-template-columns:repeat(2,1fr)}}
+.peringatan.warn{background:var(--warn-bg);color:#6B4306;border-color:#F0D9A5}
+.ms-jenis{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center}
+.ms-dok{display:flex;gap:8px;align-items:center;font-size:13px;padding:2px 0}
+.ms-isi{display:grid;gap:6px;min-width:240px}
+
+/* ===== Peta mitra ===== */
+.peta-tata{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}
+.peta-panggung{position:relative;height:min(74vh,720px);min-height:420px;border-radius:10px;overflow:hidden;background:radial-gradient(ellipse at 50% 40%,#12305A 0%,#0A1B33 70%);border:1px solid var(--navy-800)}
+.peta-panggung canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.peta-lapisan{position:absolute;pointer-events:none;z-index:2}
+.peta-lapisan>*{pointer-events:auto}
+.peta-kiri{left:14px;top:14px}.peta-bawah{left:14px;right:14px;bottom:12px}
+.peta-pil{background:rgba(8,22,46,.82);color:#DDE6F3;border:1px solid rgba(227,198,119,.35);border-radius:999px;padding:6px 14px;font-size:13px}
+.peta-pil b{color:var(--gold-300)}
+.peta-legenda{display:flex;flex-wrap:wrap;gap:6px}
+.pt-leg{display:inline-flex;align-items:center;gap:7px;border:1px solid rgba(255,255,255,.18);background:rgba(8,22,46,.82);color:#E5ECF7;border-radius:999px;padding:5px 12px;font-size:12.5px;cursor:pointer}
+.pt-leg i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.pt-leg:hover,.pt-leg.on{border-color:var(--gold-300);background:rgba(26,64,121,.9)}
+.peta-catatan{color:#9FB2CF!important;margin-top:6px;text-shadow:0 1px 2px #000}
+.peta-samping{display:grid;gap:16px;max-height:74vh;overflow:auto;padding-right:2px}
+.pt-daftar{max-height:340px;overflow:auto}
+.pt-daftar details{border-bottom:1px solid var(--line-2)}
+.pt-daftar summary{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 16px;cursor:pointer;font-size:14px}
+.pt-mitra{display:flex;gap:10px;align-items:center;width:100%;text-align:left;border:0;background:none;padding:8px 16px 8px 22px;cursor:pointer;font-size:13.5px}
+.pt-mitra:hover{background:var(--navy-50)}
+.pt-mitra i{width:9px;height:9px;border-radius:50%;flex:none}
+.pt-mitra small{display:block;color:var(--muted);font-size:12px}
+.pt-d-kepala{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.pt-d-kepala h3{font-size:17px}
+.pt-dok{display:grid;gap:4px}
+.pt-dok a{display:flex;justify-content:space-between;gap:10px;align-items:center;text-decoration:none;color:inherit;padding:7px 10px;border:1px solid var(--line-2);border-radius:6px;font-size:13px}
+.pt-dok a:hover{background:var(--navy-50)}
+@media (max-width:1000px){.peta-tata{grid-template-columns:1fr}.peta-samping{max-height:none}.peta-panggung{height:62vh}}
+
+/* ===== Peta di layar masuk ===== */
+.peta-depan{margin-top:26px;max-width:560px}
+.peta-depan canvas{width:100%;aspect-ratio:2/1;display:block;border-radius:10px;border:1px solid rgba(227,198,119,.28);background:rgba(7,20,41,.55)}
+.peta-depan-muat{color:#8FA2C0;font-size:13px}
+.peta-depan-info{display:flex;gap:26px;margin-top:12px}
+.peta-depan-info div{display:flex;flex-direction:column}
+.peta-depan-info b{font-family:var(--f-display);font-size:26px;color:var(--gold-300);line-height:1}
+.peta-depan-info span{font-size:12px;color:#9FB2CF;margin-top:3px}
+@media (max-width:900px){
+  .masuk{display:flex;flex-direction:column}
+  .masuk-kiri{display:flex;order:2;padding:24px 20px}
+  .masuk-kiri h1,.masuk-kiri>div>p,.masuk-kiri>p,.masuk-kiri .merek{display:none}
+  .masuk-kanan{order:1}
+  .peta-depan{margin-top:0;max-width:none}
+}
+
+/* ===== Pembaruan dan pemasangan ===== */
+.banner-baru{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:80;display:flex;gap:14px;align-items:center;background:var(--navy-900);color:#fff;padding:10px 12px 10px 18px;border-radius:999px;box-shadow:0 6px 24px rgba(13,35,64,.4);font-size:14px}
+.banner-baru button{border:0;border-radius:999px;background:var(--gold-300);color:var(--navy-950);font-weight:600;padding:7px 16px;cursor:pointer}
+.petunjuk-pasang{position:fixed;inset:0;z-index:90;background:rgba(10,27,51,.55);display:grid;place-items:center;padding:20px}
+.pp-kotak{background:#fff;border-radius:12px;max-width:380px;padding:22px 22px 18px;font-size:14.5px}
+.pp-kotak ol{padding-left:20px;margin:12px 0 16px;line-height:1.6}
+.pp-kotak button{border:0;border-radius:6px;background:var(--navy-800);color:#fff;padding:9px 18px;cursor:pointer;font-weight:600}
+
+/* ===== Survei ===== */
+.grid.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media (max-width:900px){.grid.g2{grid-template-columns:1fr}}
+.sv-bar{display:grid;gap:12px}
+.sv-bt{display:flex;justify-content:space-between;gap:10px;font-size:13.5px;margin-bottom:4px}
+.sv-bl{position:relative;height:12px;border-radius:6px;background:var(--navy-50)}
+.sv-bl i{position:absolute;left:0;top:0;bottom:0;border-radius:6px}
+.sv-bl u{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--bad);text-decoration:none}
+details>summary{cursor:pointer;padding:6px 0}
+
+/* ---- pembuat dokumen ---- */
+.grid.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (max-width:900px){.grid.g3{grid-template-columns:1fr}}
+.dg-kartu{text-decoration:none;color:inherit;transition:border-color .15s,transform .15s}
+.dg-kartu:hover{border-color:var(--navy-800,#1d4ed8);transform:translateY(-1px)}
+.dg-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
+.dg-form .panel{margin-bottom:16px}
+.dg-sticky{position:sticky;top:76px}
+.dg-bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.dg-layar{background:#E8EBEE;border:1px solid var(--line);border-radius:8px;padding:14px;max-height:calc(100vh - 210px);overflow:auto}
+.dg-unduh{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.dg-ai{float:right}
+.dg-pilih{display:flex;gap:18px;flex-wrap:wrap}
+.dg-pilih label,.dg-ruang label,.dg-cek{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:400}
+.dg-ruang{display:grid;grid-template-columns:1fr;gap:6px}
+.dg-logo{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.dg-logo img{height:44px;max-width:120px;object-fit:contain;border:1px solid var(--line);border-radius:4px;background:#fff;padding:2px}
+.dg-kertas{background:#fff;color:#111;font-family:"Times New Roman",Times,serif;font-size:13px;line-height:1.5;padding:34px 30px;box-shadow:0 1px 6px rgba(0,0,0,.18);min-height:480px}
+.dg-kertas p{margin:0 0 8px;text-align:justify}.dg-kertas .dg-b{font-weight:700;text-align:left}
+.dg-kop{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}.dg-kop img{height:58px;width:auto;max-width:48%;object-fit:contain}
+.dg-judul{text-align:center;margin-bottom:6px;font-size:15px}.dg-nomor{text-align:center;margin:6px 0 16px}
+.dg-pasal{text-align:center;margin:14px 0 6px}.dg-h{margin-top:12px}
+.dg-ol{list-style:none;margin:0 0 8px;padding:0}.dg-ol li{display:flex;gap:8px;margin-bottom:4px;text-align:justify}.dg-ol li>span{flex:0 0 24px}
+.dg-kv{border-collapse:collapse;margin:6px 0 10px;width:100%}.dg-kv td{padding:2px 4px;vertical-align:top}.dg-kv td:first-child{width:30%}.dg-kv td:nth-child(2){width:12px}
+.dg-ttd{margin-top:22px}.dg-tgl{text-align:right;margin-bottom:8px}.dg-kol{display:flex;justify-content:space-around;gap:14px;text-align:center}.dg-kol>div{flex:1}
+.dg-sp{height:64px;display:flex;align-items:center;justify-content:center}.dg-mat{font-size:10px;color:#888;border:1px dashed #bbb;padding:6px 10px}
+@media (max-width:1000px){.dg-grid{grid-template-columns:1fr}.dg-sticky{position:static}.dg-layar{max-height:none}}
+.dg-form .medan{margin-bottom:14px}.dg-form .baris2{margin-bottom:0}.dg-form .panel-isi{padding-bottom:6px}

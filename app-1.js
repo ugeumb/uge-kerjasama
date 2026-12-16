@@ -40,7 +40,11 @@ const IKON = {
   ubah: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
   sampah: '<path d="M4 7h16M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13M9 7V4h6v3"/>',
   surat: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 7 9-7"/>',
-  unggah: '<path d="M12 16V4M7 8l5-5 5 5"/><path d="M4 20h16"/>'
+  unggah: '<path d="M12 16V4M7 8l5-5 5 5"/><path d="M4 20h16"/>',
+  bintang: '<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8 6.8 19.6l1-5.8L3.5 9.7l5.9-.8z"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.6 2.6 4 5.7 4 9s-1.4 6.4-4 9c-2.6-2.6-4-5.7-4-9s1.4-6.4 4-9z"/>',
+  pena: '<path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/><path d="M14 7l3 3"/>',
+  gerigi: '<circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3.9a7 7 0 0 0-2-1.2L14 3h-4l-.6 2.6a7 7 0 0 0-2 1.2l-2.3-.9-2 3.4 2 1.5A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.5 2 3.4 2.3-.9a7 7 0 0 0 2 1.2L10 21h4l.6-2.6a7 7 0 0 0 2-1.2l2.3.9 2-3.4-2-1.5c.1-.4.1-.8.1-1.2z"/>'
 };
 const ikon = (n, u = 18) => `<svg width="${u}" height="${u}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IKON[n] || ''}</svg>`;
 
@@ -51,15 +55,54 @@ const LABEL_PERAN = {
 
 /* ===================== STATE DAN API ===================== */
 const S = { token: '', user: null, hak: {}, opsi: null, mitra: null, hal: '', dok: [], dash: null, rank: { valid: true, jenis: 'prodi' }, auth: { view: 'masuk', email: '' }, tugas: {} };
-try { S.token = localStorage.getItem('uge_token') || ''; } catch (e) { S.token = ''; }
-const simpanToken = t => { S.token = t || ''; try { t ? localStorage.setItem('uge_token', t) : localStorage.removeItem('uge_token'); } catch (e) { /* penyimpanan dinonaktifkan */ } };
+/* Penyimpanan sesi berlapis: localStorage, cookie, dan IndexedDB. Bila satu lapis dihapus peramban
+   (mis. pembersihan otomatis, mode hemat, tampilan di dalam iframe), lapis lain memulihkannya.
+   Sesi hanya dihapus saat pengguna menekan Keluar, kata sandi diganti, atau server menyatakan sesi tidak berlaku. */
+const KUNCI_TOKEN = 'uge_token', KUNCI_PROFIL = 'uge_profil';
+const lsBaca = k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
+const lsTulis = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) { /* penyimpanan dinonaktifkan */ } };
+const cookieBaca = k => { try { const m = document.cookie.match(new RegExp('(?:^|; )' + k + '=([^;]*)')); return m ? decodeURIComponent(m[1]) : ''; } catch (e) { return ''; } };
+const cookieTulis = (k, v) => { try { document.cookie = k + '=' + (v ? encodeURIComponent(v) : '') + '; path=/; max-age=' + (v ? 31536000 : 0) + '; SameSite=Lax' + (location.protocol === 'https:' ? '; Secure' : ''); } catch (e) { /* cookie dinonaktifkan */ } };
+const idb = (mode, fn) => new Promise(res => {
+  try {
+    const rq = indexedDB.open('uge-sesi', 1);
+    rq.onupgradeneeded = () => rq.result.createObjectStore('kv');
+    rq.onerror = () => res('');
+    rq.onsuccess = () => {
+      try { const tx = rq.result.transaction('kv', mode), st = tx.objectStore('kv'), r = fn(st); tx.oncomplete = () => { rq.result.close(); res(r && r.result !== undefined ? r.result : ''); }; tx.onerror = () => res(''); }
+      catch (e) { res(''); }
+    };
+  } catch (e) { res(''); }
+});
+const idbBaca = k => idb('readonly', st => st.get(k));
+const idbTulis = (k, v) => idb('readwrite', st => v ? st.put(v, k) : st.delete(k));
+
+S.token = lsBaca(KUNCI_TOKEN) || cookieBaca(KUNCI_TOKEN);
+const simpanToken = t => {
+  S.token = t || '';
+  lsTulis(KUNCI_TOKEN, S.token); cookieTulis(KUNCI_TOKEN, S.token); idbTulis(KUNCI_TOKEN, S.token);
+  if (!t) lsTulis(KUNCI_PROFIL, '');
+};
+const simpanProfilCache = r => lsTulis(KUNCI_PROFIL, JSON.stringify({ pengguna: r.pengguna, hak: r.hak }));
+const bacaProfilCache = () => { try { const o = JSON.parse(lsBaca(KUNCI_PROFIL)); return o && o.pengguna && o.hak ? o : null; } catch (e) { return null; } };
+const mintaPenyimpananTetap = () => { try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* abaikan */ } };
 const ada = h => !!S.hak[h];
 
-async function api(aksi, data = {}) {
+// Aksi baca saja aman diulang otomatis bila koneksi sempat putus atau server baru "bangun".
+const AKSI_BACA = /^(profil|opsi|dashboard|daftar|detail|peta|pratinjau|ambil)/;
+
+async function api(aksi, data = {}, ulang = 0) {
   let res, j;
   try { res = await fetch(KONFIG.API_URL, { method: 'POST', body: JSON.stringify({ aksi, data, token: S.token }) }); }
-  catch (e) { throw new Error('Tidak dapat terhubung ke server. Periksa koneksi internet Anda.'); }
-  try { j = await res.json(); } catch (e) { throw new Error('Server memberi jawaban yang tidak dapat dibaca. Coba lagi beberapa saat.'); }
+  catch (e) {
+    if (ulang < 2 && AKSI_BACA.test(aksi)) { await new Promise(r => setTimeout(r, 1200 * (ulang + 1))); return api(aksi, data, ulang + 1); }
+    throw new Error('Tidak dapat terhubung ke server. Periksa koneksi internet Anda.');
+  }
+  try { j = await res.json(); }
+  catch (e) {
+    if (ulang < 2 && AKSI_BACA.test(aksi)) { await new Promise(r => setTimeout(r, 1500 * (ulang + 1))); return api(aksi, data, ulang + 1); }
+    throw new Error('Server memberi jawaban yang tidak dapat dibaca. Coba lagi beberapa saat.');
+  }
   if (j.token_baru && S.token) simpanToken(j.token_baru); // sesi bergulir: tetap masuk selama aplikasi dipakai
   if (!j.ok) {
     const err = new Error(j.pesan || 'Terjadi kesalahan.'); err.kode = j.kode;
@@ -219,11 +262,13 @@ async function tampilMasuk() {
   $('#app').innerHTML = `<div class="masuk">
     <section class="masuk-kiri"><div><div class="merek" style="border:0;padding:0"><img class="logo-merek besar" src="logo.png" alt="Logo Universitas Muhammadiyah Bengkulu"><div><b style="color:#fff">${esc(KONFIG.INSTANSI)}</b><span>${esc(KONFIG.UNIVERSITAS)}</span></div></div>
       <h1>Satu pangkalan data untuk seluruh kerja sama kampus.</h1>
-      <p>Catat MoU, MoA, dan IA, pantau masa berlakunya, dan laporkan implementasinya dari satu tempat. Pengingat dikirim otomatis sebelum dokumen berakhir.</p></div>
+      <p>Catat MoU, MoA, dan IA, pantau masa berlakunya, dan laporkan implementasinya dari satu tempat. Pengingat dikirim otomatis sebelum dokumen berakhir.</p>
+      <div class="peta-depan" id="peta-depan" aria-live="polite"><div class="peta-depan-muat">Memuat peta mitra...</div></div></div>
       <p class="kecil" style="color:#8FA2C0">Akses hanya untuk admin yang terverifikasi oleh tim UGE.</p></section>
     <section class="masuk-kanan"><div class="form-masuk" id="kanan"></div></section></div>`;
   if (!S.unitPublik) { try { S.unitPublik = await api('unitPublik'); } catch (e) { S.unitPublik = []; } }
   tampilAuth();
+  if (typeof petaDepan === 'function') petaDepan();
 }
 
 function tampilAuth() {
@@ -286,7 +331,7 @@ KIRIM.masuk = async f => {
   const b = $('button[type=submit]', f); galatAuth(''); muatTombol(b, true, 'Memeriksa');
   try {
     const r = await api('masuk', dataForm(f));
-    simpanToken(r.token); S.user = r.pengguna; S.hak = r.hak; mulaiAplikasi();
+    simpanToken(r.token); simpanProfilCache(r); mintaPenyimpananTetap(); S.user = r.pengguna; S.hak = r.hak; mulaiAplikasi();
   } catch (e) {
     muatTombol(b, false);
     if (e.kode === 'VERIFIKASI') { S.auth = { view: 'otp', email: dataForm(f).email.trim().toLowerCase() }; tampilAuth(); toast(e.message); }
@@ -333,9 +378,11 @@ AKSI.keluar = () => keluar(false);
 function mulaiAplikasi() {
   const u = S.user;
   const menu = [{ h: '#/beranda', t: 'Beranda', i: 'beranda' }, { g: 'Pengelolaan' },
-    { h: '#/dokumen', t: 'Dokumen kerja sama', i: 'dokumen' }, { h: '#/implementasi', t: 'Implementasi', i: 'aktivitas' }, { h: '#/mitra', t: 'Mitra', i: 'mitra' }];
+    { h: '#/dokumen', t: 'Dokumen kerja sama', i: 'dokumen' }, { h: '#/implementasi', t: 'Implementasi', i: 'aktivitas' }, { h: '#/mitra', t: 'Mitra', i: 'mitra' }, { h: '#/survei', t: 'Survei mitra', i: 'bintang' }];
   if (ada('pengingat')) menu.push({ h: '#/pengingat', t: 'Pengingat', i: 'lonceng' });
-  if (ada('kelola')) menu.push({ h: '#/screening', t: 'Periksa jenis dokumen', i: 'cek' });
+  if (ada('perpanjangan')) menu.push({ h: '#/massal', t: 'Kirim perpanjangan', i: 'surat' });
+  menu.push({ g: 'Alat bantu' }, { h: '#/peta', t: 'Peta mitra', i: 'globe' }, { h: '#/buat', t: 'Buat dokumen', i: 'pena' });
+  if (ada('kelola')) menu.push({ h: '#/screening', t: 'Periksa jenis dokumen', i: 'cek' }, { h: '#/pengaturan', t: 'Pengaturan dokumen', i: 'gerigi' });
   if (ada('pengguna')) menu.push({ g: 'Administrasi' }, { h: '#/pengguna', t: 'Pengguna', i: 'pengguna', nb: 1 }, { h: '#/unit', t: 'Unit dan fakultas', i: 'unit' });
   if (ada('log')) menu.push({ h: '#/log', t: 'Log aktivitas', i: 'log' });
   $('#app').innerHTML = `<div class="shell"><aside class="sisi" id="sisi">
@@ -354,7 +401,7 @@ function mulaiAplikasi() {
 AKSI['buka-nav'] = () => document.body.classList.add('nav-buka');
 AKSI['tutup-nav'] = () => document.body.classList.remove('nav-buka');
 
-const JUDUL_RUTE = { beranda: 'Beranda', dokumen: 'Dokumen kerja sama', implementasi: 'Implementasi', mitra: 'Mitra', pengingat: 'Pengingat', screening: 'Periksa jenis dokumen', pengguna: 'Pengguna', unit: 'Unit dan fakultas', log: 'Log aktivitas', profil: 'Profil saya' };
+const JUDUL_RUTE = { beranda: 'Beranda', dokumen: 'Dokumen kerja sama', implementasi: 'Implementasi', mitra: 'Mitra', pengingat: 'Pengingat', screening: 'Periksa jenis dokumen', massal: 'Kirim perpanjangan massal', survei: 'Survei kepuasan mitra', peta: 'Peta mitra', buat: 'Buat dokumen', pengaturan: 'Pengaturan dokumen', pengguna: 'Pengguna', unit: 'Unit dan fakultas', log: 'Log aktivitas', profil: 'Profil saya' };
 
 async function route(paksa) {
   if (!S.user) return;
@@ -384,6 +431,11 @@ async function route(paksa) {
     else if (nama === 'mitra') await pgMitra(el);
     else if (nama === 'pengingat' && ada('pengingat')) await pgPengingat(el);
     else if (nama === 'screening' && ada('kelola')) await pgScreening(el);
+    else if (nama === 'massal' && ada('perpanjangan')) await pgMassal(el);
+    else if (nama === 'survei') await pgSurvei(el, sub, id);
+    else if (nama === 'peta') await pgPeta(el);
+    else if (nama === 'buat') await pgBuat(el, sub, id);
+    else if (nama === 'pengaturan' && ada('kelola')) await pgPengaturan(el);
     else if (nama === 'pengguna' && ada('pengguna')) await pgPengguna(el);
     else if (nama === 'unit' && ada('pengguna')) await pgUnit(el);
     else if (nama === 'log' && ada('log')) await pgLog(el);
@@ -393,9 +445,36 @@ async function route(paksa) {
 }
 window.addEventListener('hashchange', () => route(false));
 
+/* Layar saat server tidak terjangkau. Sesi TIDAK dihapus; pengguna cukup mencoba lagi. */
+function tampilGangguan(pesan) {
+  $('#app').innerHTML = `<div class="masuk" style="grid-template-columns:1fr"><section class="masuk-kanan"><div class="form-masuk" style="text-align:center">
+    <img class="logo-merek besar" src="logo.png" alt="Logo UMB" style="margin:0 auto 14px">
+    <h2>Belum dapat terhubung</h2><p class="kecil">${esc(pesan)} Anda tetap masuk. Tekan tombol di bawah untuk mencoba lagi.</p>
+    <button class="btn btn-utama btn-blok" type="button" data-aksi="coba-lagi">Coba lagi</button></div></section></div>`;
+}
+AKSI['coba-lagi'] = () => { $('#app').innerHTML = memuat(); muatProfil(); };
+
+// Hanya jawaban "SESI" dari server yang mengeluarkan pengguna (api() menanganinya). Gangguan jaringan tidak.
+async function muatProfil() {
+  try {
+    const r = await api('profil'); S.user = r.pengguna; S.hak = r.hak; simpanProfilCache(r); mintaPenyimpananTetap(); mulaiAplikasi();
+  } catch (e) { if (S.token) tampilGangguan(e.message); }
+}
+
+async function segarkanProfil() { // di latar belakang, saat aplikasi sudah terbuka dari data tersimpan
+  try {
+    const r = await api('profil');
+    const beda = JSON.stringify(r.hak) !== JSON.stringify(S.hak) || r.pengguna.role !== S.user.role;
+    S.user = r.pengguna; S.hak = r.hak; simpanProfilCache(r);
+    if (beda) mulaiAplikasi();
+  } catch (e) { /* luring atau server sibuk: lanjut memakai data tersimpan */ }
+}
+
 async function mulai() {
+  if (!S.token) { const t = await idbBaca(KUNCI_TOKEN); if (t) { S.token = t; lsTulis(KUNCI_TOKEN, t); } }
   if (!S.token) return tampilMasuk();
+  const cache = bacaProfilCache();
+  if (cache) { S.user = cache.pengguna; S.hak = cache.hak; mulaiAplikasi(); segarkanProfil(); return; } // langsung terbuka, tanpa menunggu server
   $('#app').innerHTML = memuat();
-  try { const r = await api('profil'); S.user = r.pengguna; S.hak = r.hak; mulaiAplikasi(); }
-  catch (e) { if (!S.user) { simpanToken(''); tampilMasuk(); } }
+  await muatProfil();
 }

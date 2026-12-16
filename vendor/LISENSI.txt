@@ -1,0 +1,5 @@
+Pustaka pihak ketiga yang dibundel (tanpa CDN):
+- docx 8.5.0 (MIT) https://github.com/dolanmiu/docx
+- world-atlas negara-50m (ISC) https://github.com/topojson/world-atlas
+- d3-geo (ISC) https://github.com/d3/d3-geo
+- qrcode-generator 1.4.4 (MIT) https://github.com/kazuhikoarase/qrcode-generator

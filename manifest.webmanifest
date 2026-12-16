@@ -6,10 +6,11 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
   "orientation": "any",
   "lang": "id",
   "dir": "ltr",
-  "background_color": "#0D2340",
+  "background_color": "#074A28",
   "theme_color": "#0D2340",
   "categories": ["education", "productivity"],
   "icons": [
