@@ -12,7 +12,7 @@
   var kode = (new URLSearchParams(location.search).get('k') || '').trim();
   var $app = document.getElementById('app');
   var S = { lang: 'id', step: 0, info: null, d: {}, galat: {}, mulai: Date.now(), kirim: false };
-  var KUNCI = 'srv_draf_' + kode;
+  var KUNCI = 'lapkerma_srv_draf_' + kode;
 
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var T = function (k) { var L = UI[S.lang] || UI.en; return L[k] !== undefined ? L[k] : (UI.en[k] !== undefined ? UI.en[k] : k); };
@@ -173,7 +173,7 @@
 
   /* ---------- mulai ---------- */
   function langAwal(def) {
-    var q = new URLSearchParams(location.search).get('lang'), pil = [q, lsGet('srv_lang'), def, (navigator.language || '').slice(0, 2)];
+    var q = new URLSearchParams(location.search).get('lang'), pil = [q, lsGet('lapkerma_srv_lang'), def, (navigator.language || '').slice(0, 2)];
     for (var i = 0; i < pil.length; i++) if (pil[i] && SC.langs.some(function (l) { return l.code === pil[i]; })) return pil[i];
     return 'id';
   }

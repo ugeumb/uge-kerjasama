@@ -46,7 +46,7 @@ function renderMassal(el) {
     ${daftar.length ? `<div class="tbl-wrap"><table class="tabel"><thead><tr><th>Mitra</th><th>Dokumen berakhir</th><th>Email kontak</th><th></th></tr></thead><tbody>${daftar.map(msBaris).join('')}</tbody></table></div>` :
       `<div class="kosong">${r.mitra ? 'Tidak ada mitra pada kelompok ini.' : 'Tidak ada MoU atau MoA berakhir yang perlu diperpanjang. Semua mitra aman.'}</div>`}</section>
     ${MS.hasil.length ? msPanelHasil() : ''}
-    <p class="kecil" style="margin-top:12px">Surat berbahasa Inggris untuk mitra luar negeri dan berbahasa Indonesia untuk mitra dalam negeri. Salinan (CC) dikirim ke ${esc((MS.data.tembusan || []).join(', ') || 'pengirim')}. Balasan mitra masuk ke ${esc((MS.data.tembusan || [])[0] || 'email UGE')}.</p>`;
+    <p class="kecil" style="margin-top:12px">Surat berbahasa Inggris untuk mitra luar negeri dan berbahasa Indonesia untuk mitra dalam negeri. Email hanya ditujukan ke alamat mitra, tanpa CC.${MS.data.tembusan && MS.data.tembusan.length ? ' Salinan (CC) dikirim ke ' + esc(MS.data.tembusan.join(', ')) + '.' : ''}</p>`;
 }
 
 function msBaris(g) {
