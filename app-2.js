@@ -81,6 +81,7 @@ async function pgBeranda(el) {
       <div style="--c:#D9A441"><div class="l">Segera berakhir</div><div class="n">${angka(r.segera)}</div><div class="s">dalam ${S.opsi.ambang_segera} hari</div></div>
       <div style="--c:var(--bad)"><div class="l">Sudah berakhir</div><div class="n">${angka(r.kedaluwarsa)}</div><div class="s">perlu diperpanjang</div></div>
       <div style="--c:var(--gold-500)"><div class="l">Implementasi ${d.tahun}</div><div class="n">${angka(d.implementasi.total)}</div><div class="s">${d.implementasi.terverifikasi} terverifikasi</div></div></div>
+    ${ada('perpanjangan') ? `<section class="panel mb"><div class="panel-kepala"><h3>Kirim ke mitra</h3></div><div class="panel-isi"><div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn btn-ghost" href="#/sapa" data-aksi="sapa-ke" data-k="idulfitri">Ucapan Idul Fitri</a><a class="btn btn-ghost" href="#/sapa" data-aksi="sapa-ke" data-k="tahunbaru">Ucapan Tahun Baru</a><a class="btn btn-ghost" href="#/sapa" data-aksi="sapa-ke" data-k="imlek">Ucapan Imlek</a><a class="btn btn-utama" href="#/sapa" data-aksi="sapa-ke" data-k="qs">Email QS Ranking</a></div></div></section>` : ''}
     ${kermaPanel(d.kerma)}
     <div class="grid g3 mb">
       <section class="panel"><div class="panel-kepala"><h3>Status masa berlaku</h3></div><div class="panel-isi"><div class="donat-wrap">
@@ -500,3 +501,5 @@ async function kirimPerpanjangan(m, id) {
   S.mitra = null; m.tutup();
   toast('Terkirim ke ' + h.terkirim_ke.join(', ') + (h.kontak_disimpan ? '. Kontak mitra diperbarui.' : ''), 'ok'); route(true);
 }
+
+AKSI['sapa-ke'] = t => { if (typeof SP !== 'undefined') SP.k = t.dataset.k; };

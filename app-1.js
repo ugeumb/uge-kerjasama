@@ -383,7 +383,7 @@ function mulaiAplikasi() {
   const menu = [{ h: '#/beranda', t: 'Beranda', i: 'beranda' }, { g: 'Pengelolaan' },
     { h: '#/dokumen', t: 'Dokumen kerja sama', i: 'dokumen' }, { h: '#/implementasi', t: 'Implementasi', i: 'aktivitas' }, { h: '#/mitra', t: 'Mitra', i: 'mitra' }, { h: '#/survei', t: 'Hasil survei mitra', i: 'bintang' }];
   if (ada('pengingat')) menu.push({ h: '#/pengingat', t: 'Pengingat', i: 'lonceng' });
-  if (ada('perpanjangan')) menu.push({ h: '#/massal', t: 'Kirim perpanjangan', i: 'surat' });
+  if (ada('perpanjangan')) menu.push({ h: '#/massal', t: 'Kirim perpanjangan', i: 'surat' }, { h: '#/sapa', t: 'Ucapan dan email QS', i: 'surat' });
   menu.push({ g: 'Alat bantu' }, { h: '#/peta', t: 'Peta mitra', i: 'globe' }, { h: '#/buat', t: 'Buat dokumen', i: 'pena' }, { h: '#/persetujuan', t: 'Persetujuan dokumen', i: 'cek', nb: 'setuju' });
   if (ada('kelola')) menu.push({ h: '#/screening', t: 'Periksa jenis dokumen', i: 'cek' }, { h: '#/pengaturan', t: 'Pengaturan dokumen', i: 'gerigi' });
   if (ada('pengguna')) menu.push({ g: 'Administrasi' }, { h: '#/pengguna', t: 'Pengguna', i: 'pengguna', nb: 1 }, { h: '#/unit', t: 'Unit dan fakultas', i: 'unit' });
@@ -405,7 +405,7 @@ function mulaiAplikasi() {
 AKSI['buka-nav'] = () => document.body.classList.add('nav-buka');
 AKSI['tutup-nav'] = () => document.body.classList.remove('nav-buka');
 
-const JUDUL_RUTE = { beranda: 'Beranda', dokumen: 'Dokumen kerja sama', implementasi: 'Implementasi', mitra: 'Mitra', pengingat: 'Pengingat', screening: 'Periksa jenis dokumen', massal: 'Kirim perpanjangan massal', survei: 'Survei kepuasan mitra', peta: 'Peta mitra', buat: 'Buat dokumen', persetujuan: 'Persetujuan dokumen', pengaturan: 'Pengaturan dokumen', pengguna: 'Pengguna', unit: 'Unit dan fakultas', log: 'Log aktivitas', profil: 'Profil saya' };
+const JUDUL_RUTE = { beranda: 'Beranda', dokumen: 'Dokumen kerja sama', implementasi: 'Implementasi', mitra: 'Mitra', pengingat: 'Pengingat', screening: 'Periksa jenis dokumen', massal: 'Kirim perpanjangan massal', survei: 'Survei kepuasan mitra', peta: 'Peta mitra', buat: 'Buat dokumen', sapa: 'Ucapan dan email QS', persetujuan: 'Persetujuan dokumen', pengaturan: 'Pengaturan dokumen', pengguna: 'Pengguna', unit: 'Unit dan fakultas', log: 'Log aktivitas', profil: 'Profil saya' };
 
 async function route(paksa) {
   if (!S.user) return;
@@ -437,6 +437,7 @@ async function route(paksa) {
     else if (nama === 'screening' && ada('kelola')) await pgScreening(el);
     else if (nama === 'massal' && ada('perpanjangan')) await pgMassal(el);
     else if (nama === 'survei') await pgSurvei(el);
+    else if (nama === 'sapa' && ada('perpanjangan')) await pgSapa(el);
     else if (nama === 'peta') await pgPeta(el);
     else if (nama === 'persetujuan') await pgPersetujuan(el);
     else if (nama === 'buat') await pgBuat(el, sub, id);
