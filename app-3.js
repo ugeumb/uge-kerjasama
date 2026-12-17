@@ -191,7 +191,7 @@ function renderUser() {
   if (!l.length) { w.innerHTML = '<div class="kosong"><h3>Tidak ada pengguna</h3><p>Pendaftaran baru akan muncul di sini setelah email pendaftar terverifikasi.</p></div>'; return; }
   const aksi = u => {
     if (u.role === 'superadmin' || u.id === S.user.id) return '';
-    if (S.user.role === 'admin_utama' && u.role === 'admin_utama') return '<span class="kecil">Diproses Superadmin</span>';
+    if (S.user.role === 'admin_utama' && ['admin_utama', 'wr1', 'sekretariat'].includes(u.role)) return '<span class="kecil">Diproses Superadmin</span>';
     const b = [];
     if (u.status === 'menunggu_persetujuan') b.push(`<button class="btn btn-utama btn-sm" data-aksi="user-proses" data-k="setujui" data-id="${u.id}">Setujui</button><button class="btn btn-ghost btn-sm" data-aksi="user-proses" data-k="tolak" data-id="${u.id}">Tolak</button>`);
     else if (u.status === 'aktif') b.push(`<button class="btn btn-ghost btn-sm" data-aksi="user-proses" data-k="nonaktifkan" data-id="${u.id}">Nonaktifkan</button>`);
@@ -214,18 +214,18 @@ AKSI['user-proses'] = t => {
 };
 AKSI['user-ubah'] = t => {
   const u = S.users.find(x => x.id === t.dataset.id);
-  const roleOpts = ['admin_utama', 'admin_prodi', 'admin_fakultas', 'admin_rektorat'].map(r => `<option value="${r}" ${u.role === r ? 'selected' : ''}>${esc(LABEL_PERAN[r])}</option>`).join('');
+  const roleOpts = ['admin_utama', 'admin_prodi', 'admin_fakultas', 'admin_rektorat', 'wr1', 'sekretariat'].map(r => `<option value="${r}" ${u.role === r ? 'selected' : ''}>${esc(LABEL_PERAN[r])}</option>`).join('');
   const m = modal({ judul: 'Ubah data pengguna', lebar: 560, isi: `<form id="f-user" class="tumpuk" onsubmit="return false">
     <div class="medan"><label>Nama</label><input class="inp" name="nama" value="${esc(u.nama)}"></div>
     <div class="baris2"><div class="medan"><label>WhatsApp</label><input class="inp" name="wa" value="${esc(u.wa)}"></div><div class="medan"><label>NP</label><input class="inp" name="nidn_nuptk" value="${esc(u.nidn_nuptk)}"></div></div>
     <div class="medan"><label>Jabatan</label><input class="inp" name="jabatan" value="${esc(u.jabatan)}"></div>
     <div class="medan"><label>Peran</label><select class="inp" name="role" data-ubah="user-peran">${roleOpts}</select></div>
-    <div class="medan" id="u-unit-w" ${u.role === 'admin_utama' ? 'hidden' : ''}><label>Unit kerja</label><select class="inp" name="unit_id">${opsiUnitHtml(S.opsi.unit, u.unit_id)}</select></div></form>`,
+    <div class="medan" id="u-unit-w" ${PERAN_TANPA_UNIT.includes(u.role) ? 'hidden' : ''}><label>Unit kerja</label><select class="inp" name="unit_id">${opsiUnitHtml(S.opsi.unit, u.unit_id)}</select></div></form>`,
     tombol: [{ label: 'Batal', aksi: () => m.tutup() }, { label: 'Simpan', kelas: 'btn-utama', aksi: async () => {
       const d = dataForm($('#f-user')); d.id = u.id; await api('ubahPengguna', d); m.tutup(); toast('Data pengguna diperbarui', 'ok'); pgPengguna($('#isi'));
     } }] });
 };
-AKSI['user-peran'] = t => { $('#u-unit-w').hidden = t.value === 'admin_utama'; };
+AKSI['user-peran'] = t => { $('#u-unit-w').hidden = PERAN_TANPA_UNIT.includes(t.value); };
 
 /* ===================== UNIT ===================== */
 let TAB_UNIT = 'prodi';

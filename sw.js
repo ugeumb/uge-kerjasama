@@ -2,7 +2,7 @@
    Menyimpan kerangka aplikasi agar terpasang dan terbuka cepat.
    Panggilan ke server data (Google Apps Script) tidak pernah disimpan, supaya data selalu terbaru.
    Naikkan nomor VERSI setiap kali berkas web diperbarui. */
-const VERSI = 'lapkerma-v12';
+const VERSI = 'lapkerma-v13';
 const KERANGKA = ['./', 'index.html', 'style.css', 'app-1.js', 'app-2.js', 'app-3.js', 'app-4.js', 'app-5.js', 'app-6.js', 'app-7.js', 'docgen-isi.js', 'docgen-render.js', 'logo.png', 'favicon.png',
   'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'manifest.webmanifest'];
 

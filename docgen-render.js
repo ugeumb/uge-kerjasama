@@ -20,6 +20,7 @@ const DocRender = (() => {
       else if (b.t === 'butir') out.push(`<ol class="dg-ol">${b.items.map((x, i) => `<li><span>${label(b.st, i)}</span><div>${esc(x)}</div></li>`).join('')}</ol>`);
       else if (b.t === 'tabelkv') out.push(`<table class="dg-kv">${b.rows.map(r => `<tr><td>${esc(r[0])}</td><td>:</td><td>${esc(r[1])}</td></tr>`).join('')}</table>`);
       else if (b.t === 'ttd') out.push(`<div class="dg-ttd">${b.tgl ? `<div class="dg-tgl">${esc(b.tgl)}</div>` : ''}<div class="dg-kol">${b.kolom.map(k => `<div><div>${esc(k.peran)}</div><div><b>${esc(k.instansi)}</b></div><div class="dg-sp">${k.meterai ? '<span class="dg-mat">Meterai</span>' : ''}</div><div><b><u>${esc(k.nama || '(                    )')}</u></b></div><div>${esc(k.jabatan || '')}</div></div>`).join('')}</div></div>`);
+      else if (b.t === 'validasi') out.push(`<div class="dg-val"><div class="dg-val-j">${esc(b.judul)}</div><div class="dg-val-r">${b.items.map(x => `<div class="dg-val-k"><b>${esc(x.peran)}</b><span>${esc(x.nama)}</span><span>${esc(x.jabatan || '')}</span><span>${esc(x.waktu)}</span></div>`).join('')}<div class="dg-val-q">${b.qr ? `<img src="${esc(b.qr)}" alt="QR">` : ''}<span>${esc(b.kodeLabel)}: ${esc(b.kode)}</span></div></div><div class="dg-val-t">${esc(b.ket)}</div></div>`);
     });
     return `<div class="dg-kertas">${out.join('')}</div>`;
   }
@@ -85,6 +86,18 @@ const DocRender = (() => {
           baris(k => [L(k.peran)]), baris(k => [L(k.instansi, { bold: true })]),
           baris(k => [new Paragraph({ alignment: al, spacing: { before: 200 }, children: [run(k.meterai ? 'Meterai' : ' ', { size: 18, color: '888888' })] })], 1500),
           baris(k => [L(k.nama || '(                                        )', { bold: true, underline: {} }), ...(k.jabatan ? [new Paragraph({ alignment: al, children: [run(k.jabatan)] })] : [])])] }));
+      } else if (b.t === 'validasi') {
+        const gar = { style: BorderStyle.SINGLE, size: 4, color: '888888' }, kotak = { top: gar, bottom: gar, left: gar, right: gar };
+        const n = b.items.length, qw = 1700, kw = Math.floor((8788 - qw) / Math.max(1, n)), lebar = b.items.map(() => kw).concat([8788 - kw * n]);
+        const kecil = (t, x) => new Paragraph({ spacing: { after: 20 }, children: [run(t, Object.assign({ size: 17 }, x || {}))] });
+        const sel = b.items.map((x, i) => new TableCell({ borders: kotak, width: { size: lebar[i], type: WidthType.DXA }, margins: { top: 60, bottom: 60, left: 100, right: 100 }, children: [kecil(x.peran, { bold: true }), kecil(x.nama), ...(x.jabatan ? [kecil(x.jabatan)] : []), kecil(x.waktu, { color: '666666' })] }));
+        let qrIsi = [kecil(b.kodeLabel + ': ' + b.kode, { bold: true })];
+        if (b.qr) { const im = await gambar(b.qr, 70); if (im) qrIsi = [new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 20 }, children: [im] }), new Paragraph({ alignment: AlignmentType.CENTER, children: [run(b.kode, { size: 15 })] })]; }
+        sel.push(new TableCell({ borders: kotak, width: { size: lebar[n], type: WidthType.DXA }, margins: { top: 60, bottom: 60, left: 60, right: 60 }, verticalAlign: VerticalAlign.CENTER, children: qrIsi }));
+        kids.push(par([], { spacing: { before: 200, after: 0 }, keepNext: true }));
+        kids.push(new Paragraph({ spacing: { after: 40 }, keepNext: true, children: [run(b.judul, { size: 17, bold: true })] }));
+        kids.push(new Table({ width: { size: 8788, type: WidthType.DXA }, columnWidths: lebar, layout: TableLayoutType.FIXED, rows: [new TableRow({ cantSplit: true, children: sel })] }));
+        kids.push(new Paragraph({ spacing: { before: 40 }, children: [run(b.ket + (b.url ? ' ' + b.url : ''), { size: 15, color: '666666' })] }));
       }
     }
     const dok = new Document({

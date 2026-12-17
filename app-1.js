@@ -50,8 +50,10 @@ const ikon = (n, u = 18) => `<svg width="${u}" height="${u}" viewBox="0 0 24 24"
 
 const LABEL_PERAN = {
   superadmin: 'Superadmin (Kepala UGE)', admin_utama: 'Admin Utama (Tim UGE)', admin_prodi: 'Admin Prodi',
-  admin_fakultas: 'Admin Fakultas', admin_rektorat: 'Admin Rektorat, Unit, Lembaga, dan Biro'
+  admin_fakultas: 'Admin Fakultas', admin_rektorat: 'Admin Rektorat, Unit, Lembaga, dan Biro',
+  wr1: 'Wakil Rektor I', sekretariat: 'Sekretariat Rektorat'
 };
+const PERAN_TANPA_UNIT = ['admin_utama', 'wr1', 'sekretariat'];
 
 /* ===================== STATE DAN API ===================== */
 const S = { token: '', user: null, hak: {}, opsi: null, mitra: null, hal: '', dok: [], dash: null, rank: { valid: true, jenis: 'prodi' }, auth: { view: 'masuk', email: '' }, tugas: {} };
@@ -254,7 +256,8 @@ const dataForm = f => Object.fromEntries(new FormData(f).entries());
 /* ===================== AUTENTIKASI ===================== */
 const PERAN_DAFTAR = [
   ['admin_utama', 'Admin Utama (Tim UGE)'], ['admin_prodi', 'Admin Prodi (Ketua Program Studi)'],
-  ['admin_fakultas', 'Admin Fakultas (Dekan atau Wakil Dekan)'], ['admin_rektorat', 'Admin Rektorat, Unit, Lembaga, atau Biro']
+  ['admin_fakultas', 'Admin Fakultas (Dekan atau Wakil Dekan)'], ['admin_rektorat', 'Admin Rektorat, Unit, Lembaga, atau Biro'],
+  ['wr1', 'Wakil Rektor I (persetujuan MoU)'], ['sekretariat', 'Sekretariat Rektorat (penomoran MoU)']
 ];
 
 async function tampilMasuk() {
@@ -378,17 +381,17 @@ AKSI.keluar = () => keluar(false);
 function mulaiAplikasi() {
   const u = S.user;
   const menu = [{ h: '#/beranda', t: 'Beranda', i: 'beranda' }, { g: 'Pengelolaan' },
-    { h: '#/dokumen', t: 'Dokumen kerja sama', i: 'dokumen' }, { h: '#/implementasi', t: 'Implementasi', i: 'aktivitas' }, { h: '#/mitra', t: 'Mitra', i: 'mitra' }, { h: '#/survei', t: 'Survei mitra', i: 'bintang' }];
+    { h: '#/dokumen', t: 'Dokumen kerja sama', i: 'dokumen' }, { h: '#/implementasi', t: 'Implementasi', i: 'aktivitas' }, { h: '#/mitra', t: 'Mitra', i: 'mitra' }, { h: '#/survei', t: 'Hasil survei mitra', i: 'bintang' }];
   if (ada('pengingat')) menu.push({ h: '#/pengingat', t: 'Pengingat', i: 'lonceng' });
   if (ada('perpanjangan')) menu.push({ h: '#/massal', t: 'Kirim perpanjangan', i: 'surat' });
-  menu.push({ g: 'Alat bantu' }, { h: '#/peta', t: 'Peta mitra', i: 'globe' }, { h: '#/buat', t: 'Buat dokumen', i: 'pena' });
+  menu.push({ g: 'Alat bantu' }, { h: '#/peta', t: 'Peta mitra', i: 'globe' }, { h: '#/buat', t: 'Buat dokumen', i: 'pena' }, { h: '#/persetujuan', t: 'Persetujuan dokumen', i: 'cek', nb: 'setuju' });
   if (ada('kelola')) menu.push({ h: '#/screening', t: 'Periksa jenis dokumen', i: 'cek' }, { h: '#/pengaturan', t: 'Pengaturan dokumen', i: 'gerigi' });
   if (ada('pengguna')) menu.push({ g: 'Administrasi' }, { h: '#/pengguna', t: 'Pengguna', i: 'pengguna', nb: 1 }, { h: '#/unit', t: 'Unit dan fakultas', i: 'unit' });
   if (ada('log')) menu.push({ h: '#/log', t: 'Log aktivitas', i: 'log' });
   $('#app').innerHTML = `<div class="shell"><aside class="sisi" id="sisi">
       <div class="merek"><img class="logo-merek" src="logo.png" alt="Logo UMB"><div><b>Kerja Sama</b><span>${esc(KONFIG.INSTANSI)}</span></div></div>
       <nav class="nav" aria-label="Menu utama">${menu.map(m => m.g ? `<div class="nav-grup">${m.g}</div>` :
-        `<a href="${m.h}" data-nav="${m.h}">${ikon(m.i)}<span>${m.t}</span>${m.nb ? '<span class="nb" id="nb-pengguna" hidden></span>' : ''}</a>`).join('')}</nav>
+        `<a href="${m.h}" data-nav="${m.h}">${ikon(m.i)}<span>${m.t}</span>${m.nb ? `<span class="nb" id="nb-${m.nb === 1 ? 'pengguna' : m.nb}" hidden></span>` : ''}</a>`).join('')}</nav>
       <div class="sisi-kaki">${esc(KONFIG.UNIVERSITAS)}</div></aside><div class="tabir" data-aksi="tutup-nav"></div>
     <div class="utama"><header class="bar"><button class="ikon-btn hamburger" data-aksi="buka-nav" aria-label="Buka menu">${ikon('menu', 22)}</button>
       <div class="judul" id="judul-hal">Beranda</div>
@@ -396,12 +399,13 @@ function mulaiAplikasi() {
       <button class="ikon-btn" data-aksi="keluar" aria-label="Keluar" title="Keluar">${ikon('keluar')}</button></header>
       <main class="isi" id="isi"></main></div></div>`;
   S.hal = '';
-  if (!location.hash || location.hash === '#') location.hash = '#/beranda'; else route(true);
+  if (!location.hash || location.hash === '#' || /^#\/validasi\//.test(location.hash)) location.hash = '#/beranda'; else route(true);
+  segarkanBadgeSetuju();
 }
 AKSI['buka-nav'] = () => document.body.classList.add('nav-buka');
 AKSI['tutup-nav'] = () => document.body.classList.remove('nav-buka');
 
-const JUDUL_RUTE = { beranda: 'Beranda', dokumen: 'Dokumen kerja sama', implementasi: 'Implementasi', mitra: 'Mitra', pengingat: 'Pengingat', screening: 'Periksa jenis dokumen', massal: 'Kirim perpanjangan massal', survei: 'Survei kepuasan mitra', peta: 'Peta mitra', buat: 'Buat dokumen', pengaturan: 'Pengaturan dokumen', pengguna: 'Pengguna', unit: 'Unit dan fakultas', log: 'Log aktivitas', profil: 'Profil saya' };
+const JUDUL_RUTE = { beranda: 'Beranda', dokumen: 'Dokumen kerja sama', implementasi: 'Implementasi', mitra: 'Mitra', pengingat: 'Pengingat', screening: 'Periksa jenis dokumen', massal: 'Kirim perpanjangan massal', survei: 'Survei kepuasan mitra', peta: 'Peta mitra', buat: 'Buat dokumen', persetujuan: 'Persetujuan dokumen', pengaturan: 'Pengaturan dokumen', pengguna: 'Pengguna', unit: 'Unit dan fakultas', log: 'Log aktivitas', profil: 'Profil saya' };
 
 async function route(paksa) {
   if (!S.user) return;
@@ -432,8 +436,9 @@ async function route(paksa) {
     else if (nama === 'pengingat' && ada('pengingat')) await pgPengingat(el);
     else if (nama === 'screening' && ada('kelola')) await pgScreening(el);
     else if (nama === 'massal' && ada('perpanjangan')) await pgMassal(el);
-    else if (nama === 'survei') await pgSurvei(el, sub, id);
+    else if (nama === 'survei') await pgSurvei(el);
     else if (nama === 'peta') await pgPeta(el);
+    else if (nama === 'persetujuan') await pgPersetujuan(el);
     else if (nama === 'buat') await pgBuat(el, sub, id);
     else if (nama === 'pengaturan' && ada('kelola')) await pgPengaturan(el);
     else if (nama === 'pengguna' && ada('pengguna')) await pgPengguna(el);
@@ -443,7 +448,7 @@ async function route(paksa) {
     else el.innerHTML = `<div class="panel"><div class="kosong"><h3>Halaman tidak ditemukan</h3><p>Alamat yang Anda buka tidak tersedia atau di luar wewenang peran Anda.</p><a class="btn btn-utama" href="#/beranda">Kembali ke beranda</a></div></div>`;
   } catch (e) { galatHal(el, e); }
 }
-window.addEventListener('hashchange', () => route(false));
+window.addEventListener('hashchange', () => { if (/^#\/validasi\//.test(location.hash)) return tampilValidasiPublik(); route(false); });
 
 /* Layar saat server tidak terjangkau. Sesi TIDAK dihapus; pengguna cukup mencoba lagi. */
 function tampilGangguan(pesan) {
@@ -471,6 +476,7 @@ async function segarkanProfil() { // di latar belakang, saat aplikasi sudah terb
 }
 
 async function mulai() {
+  if (/^#\/validasi\//.test(location.hash)) return tampilValidasiPublik();
   if (!S.token) { const t = await idbBaca(KUNCI_TOKEN); if (t) { S.token = t; lsTulis(KUNCI_TOKEN, t); } }
   if (!S.token) return tampilMasuk();
   const cache = bacaProfilCache();

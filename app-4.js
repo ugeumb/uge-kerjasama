@@ -1,5 +1,9 @@
 /* ===================== PEMBUAT DOKUMEN (MoU, MoA, IA, Berita Acara, Laporan) DAN PENGATURAN DOKUMEN ===================== */
-const DG = { draf: [], set: null, pejabat: [], mitra: [], impl: [], induk: [], m: null, id: '', jenis: '', pratinjau: null, kotor: false, lib: null, ai: false, unitIzin: [] };
+const DG = { draf: [], set: null, pejabat: [], mitra: [], impl: [], induk: [], m: null, id: '', jenis: '', pratinjau: null, kotor: false, lib: null, ai: false, unitIzin: [], wf: null };
+const STATUS_DOK = { draf: ['Draf', 'abu'], revisi: ['Perlu revisi', 'bad'], menunggu_kepala_uge: ['Menunggu Kepala UGE', 'info'], menunggu_wr1: ['Menunggu Wakil Rektor I', 'info'], menunggu_nomor: ['Menunggu penomoran', 'warn'], selesai: ['Selesai', 'ok'] };
+const WF_BARU = () => ({ status: 'draf', riwayat: [], validasi: [], nomor_final: '', kode_validasi: '', catatan_tolak: '', aksi_saya: 'edit', milik_saya: true, pembuat: '' });
+const LANGKAH = { MoU: ['Draf', 'Kepala UGE', 'Wakil Rektor I', 'Sekretariat (nomor)', 'Selesai'], MoA: ['Draf', 'Kepala UGE', 'Penomoran unit', 'Selesai'] };
+const BUTUH_SETUJU = j => j === 'MoU' || j === 'MoA';
 const NAMA_JENIS = { MoU: 'Nota Kesepahaman (MoU)', MoA: 'Perjanjian Kerja Sama (MoA)', IA: 'Perjanjian Pelaksanaan Kegiatan (IA)', BA: 'Berita Acara Kegiatan', LAP: 'Laporan Implementasi' };
 const KET_JENIS = {
   MoU: 'Payung kerja sama antarlembaga. Ditandatangani Rektor.', MoA: 'Perjanjian rinci di bawah MoU. Ditandatangani Dekan, Kepala Unit, Lembaga, Biro, atau Unit Bisnis.',
@@ -24,12 +28,12 @@ async function pgBuat(el, sub, id) {
   if (sub === 'baru') return formDok(el, null, id);
   if (sub === 'draf') { const d = await api('ambilDraf', { id }); return formDok(el, d, d.jenis); }
   DG.draf = await api('daftarDraf');
-  el.innerHTML = judulHal('Buat dokumen kerja sama', 'Isi formulir, lihat pratinjau langsung, lalu unduh sebagai PDF atau DOCX. Format mengikuti naskah kerja sama akademik Tridharma.') +
+  el.innerHTML = judulHal('Buat dokumen kerja sama', 'Isi formulir dan lihat pratinjau langsung. MoU dan MoA melewati persetujuan lalu penomoran sebelum PDF dapat diunduh. IA, Berita Acara, dan Laporan langsung diterbitkan oleh pembuatnya.') +
     (!DG.set.rektor_nama ? `<div class="peringatan warn">Nama Rektor belum diisi, sehingga kolom tanda tangan MoU kosong. ${ada('kelola') ? '<a href="#/pengaturan">Isi di Pengaturan dokumen</a>' : 'Minta Admin Utama UGE mengisinya di Pengaturan dokumen.'}</div>` : '') +
     `<div class="grid g3 mb">${Object.keys(NAMA_JENIS).map(j => `<a class="panel dg-kartu" href="#/buat/baru/${j}"><div class="panel-isi"><b>${esc(NAMA_JENIS[j])}</b><p class="kecil">${esc(KET_JENIS[j])}</p><span class="btn btn-ghost btn-sm">${ikon('plus')} Buat</span></div></a>`).join('')}</div>` +
-    `<section class="panel"><div class="panel-kepala"><h3>Draf tersimpan</h3></div>${DG.draf.length ? `<div class="tbl-wrap"><table class="tabel"><thead><tr><th>Dokumen</th><th>Mitra</th><th>Bahasa</th><th>Diubah</th><th></th></tr></thead><tbody>${DG.draf.map(d => `<tr>
-      <td><a href="#/buat/draf/${d.id}"><b>${esc(d.judul)}</b></a><div class="sub">${esc(NAMA_JENIS[d.jenis] || d.jenis)}</div></td><td>${esc(d.mitra_nama || '-')}</td><td>${d.bahasa === 'en' ? 'English' : 'Indonesia'}</td><td>${esc(tglPendek(d.diubah))}</td>
-      <td style="white-space:nowrap"><a class="btn btn-ghost btn-sm" href="#/buat/draf/${d.id}">Buka</a> <button class="btn btn-teks btn-sm" data-aksi="dg-hapus" data-id="${d.id}">Hapus</button></td></tr>`).join('')}</tbody></table></div>` : '<div class="kosong"><p>Belum ada draf. Pilih jenis dokumen di atas untuk memulai.</p></div>'}</section>`;
+    `<section class="panel"><div class="panel-kepala"><h3>Dokumen dan draf</h3></div>${DG.draf.length ? `<div class="tbl-wrap"><table class="tabel"><thead><tr><th>Dokumen</th><th>Mitra</th><th>Status</th><th>Diubah</th><th></th></tr></thead><tbody>${DG.draf.map(d => `<tr>
+      <td><a href="#/buat/draf/${d.id}"><b>${esc(d.judul)}</b></a><div class="sub">${esc(NAMA_JENIS[d.jenis] || d.jenis)}</div></td><td>${esc(d.mitra_nama || '-')}</td><td>${lencana(STATUS_DOK[d.status][0], STATUS_DOK[d.status][1])}${d.nomor_final ? `<div class="sub">${esc(d.nomor_final)}</div>` : ''}</td><td>${esc(tglPendek(d.diubah))}</td>
+      <td style="white-space:nowrap"><a class="btn btn-ghost btn-sm" href="#/buat/draf/${d.id}">Buka</a>${(['draf', 'revisi'].includes(d.status) && d.dibuat_oleh === S.user.email) || S.user.role === 'superadmin' ? ` <button class="btn btn-teks btn-sm" data-aksi="dg-hapus" data-id="${d.id}">Hapus</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<div class="kosong"><p>Belum ada draf. Pilih jenis dokumen di atas untuk memulai.</p></div>'}</section>`;
 }
 AKSI['dg-hapus'] = async t => { if (!(await konfirmasi('Hapus draf?', 'Draf ini akan dihapus.', 'Hapus', true))) return; try { await api('hapusDraf', { id: t.dataset.id }); toast('Draf dihapus', 'ok'); route(true); } catch (e) { toast(e.message, 'bad'); } };
 
@@ -49,8 +53,10 @@ async function formDok(el, draf, jenis) {
   const op = await pastikanOpsi(); DG.mitra = await muatMitra();
   const unitIzin = op.unit.filter(x => ada('kelola') || x.id === S.user.unit_id || (S.user.role === 'admin_fakultas' && x.fakultas_id === S.user.unit_id) || (S.user.role === 'admin_rektorat' && x.jenis === 'rektorat'));
   DG.unitIzin = unitIzin; DG.jenis = jenis; DG.id = draf ? draf.id : ''; DG.kotor = false;
+  DG.wf = draf ? { status: draf.status, riwayat: draf.riwayat || [], validasi: draf.validasi || [], nomor_final: draf.nomor_final || '', kode_validasi: draf.kode_validasi || '', catatan_tolak: draf.catatan_tolak || '', aksi_saya: draf.aksi_saya, milik_saya: draf.milik_saya, pembuat: draf.pembuat, selesai_pada: draf.selesai_pada } : WF_BARU();
+  if (DG.wf.status === 'selesai' && !window.qrcode) await muatSkrip('vendor/qrcode.js');
   const m = DocGen.baru(jenis, draf ? draf.bahasa : 'id');
-  if (draf) { const d = draf.data || {}; Object.keys(d).forEach(k => { m[k] = (d[k] && typeof d[k] === 'object' && !Array.isArray(d[k])) ? Object.assign(m[k] || {}, d[k]) : d[k]; }); m.logo = draf.logo || ''; }
+  if (draf) { const d = draf.data || {}; Object.keys(d).forEach(k => { m[k] = (d[k] && typeof d[k] === 'object' && !Array.isArray(d[k])) ? Object.assign(m[k] || {}, d[k]) : d[k]; }); m.logo = draf.logo || ''; m.logo_umb = draf.logo_umb || ''; }
   else { m.tempat = (DG.set && DG.set.tempat_ttd) || 'Bengkulu'; m.umb.unit_id = unitIzin.length === 1 ? unitIzin[0].id : ((unitIzin.find(x => x.id === S.user.unit_id) || {}).id || ''); isiPenandaUmb(m); }
   m.jenis = jenis; DG.m = m; DG.impl = [];
   DG.induk = jenis !== 'MoU' && m.mitra.id ? await api('opsiInduk', { jenis, mitra_id: m.mitra.id }).catch(() => []) : [];
@@ -98,17 +104,20 @@ function medan(f, m) {
 function tampilForm(el) {
   const m = DG.m, j = m.jenis, asing = !!(m.mitra.negara && !/^indonesia$/i.test(m.mitra.negara)), perjanjian = ['MoU', 'MoA', 'IA'].includes(j);
   const unit = DG.unitIzin, lain = m.bahasa === 'en' ? 'Indonesia' : 'English';
-  el.innerHTML = judulHal(NAMA_JENIS[j], KET_JENIS[j], `<a class="btn btn-ghost" href="#/buat">Kembali</a><button class="btn btn-ghost" data-aksi="dg-simpan">Simpan draf</button>`) +
+  const wf = DG.wf, kunci = wf.aksi_saya !== 'edit', selesai = wf.status === 'selesai';
+  el.innerHTML = judulHal(NAMA_JENIS[j], KET_JENIS[j], `<a class="btn btn-ghost" href="#/buat">Kembali</a>${kunci ? '' : '<button class="btn btn-ghost" data-aksi="dg-simpan">Simpan draf</button>'}`) + bannerAlur() +
     `<datalist id="dg-mitra-dl">${DG.mitra.map(x => `<option value="${esc(x.nama)}"></option>`).join('')}</datalist>
-    <div class="dg-grid"><div class="dg-form">
+    <div class="dg-grid"><div class="dg-form"><fieldset class="dg-fs" ${kunci ? 'disabled' : ''} style="border:0;padding:0;margin:0;min-width:0">
       <section class="panel"><div class="panel-kepala"><h3>Identitas dokumen</h3></div><div class="panel-isi">
         <div class="medan"><label>Bahasa dokumen</label><div class="dg-pilih"><label><input type="radio" name="dg-bhs" value="id" ${m.bahasa === 'id' ? 'checked' : ''}> Bahasa Indonesia</label><label><input type="radio" name="dg-bhs" value="en" ${m.bahasa === 'en' ? 'checked' : ''}> English</label></div></div>
         <div class="medan"><label>Unit UMB</label>${j === 'MoU' ? '<input class="inp" value="Universitas Muhammadiyah Bengkulu" disabled>' : (unit.length === 1 ? `<input class="inp" value="${esc(unit[0].nama)}" disabled>` : `<select class="inp" data-k="umb.unit_id"><option value="">Pilih unit</option>${unit.map(x => `<option value="${x.id}" ${m.umb.unit_id === x.id ? 'selected' : ''}>${esc(x.nama)}</option>`).join('')}</select>`)}</div>
         <div class="medan"><label>Mitra <span class="wajib">*</span></label><input class="inp" id="dg-mitra" list="dg-mitra-dl" value="${esc(m.mitra.nama)}" autocomplete="off" placeholder="Ketik nama mitra dari daftar"><span class="hint">Belum ada? Tambahkan dulu di menu Mitra.</span></div>
         <div class="baris2"><div class="medan"><label>Alamat mitra</label><input class="inp" data-k="mitra.alamat" value="${esc(m.mitra.alamat)}"></div><div class="medan"><label>Negara mitra</label><input class="inp" data-k="mitra.negara" value="${esc(m.mitra.negara)}"></div></div>
         <div class="medan"><label>Gambaran singkat mitra (opsional)</label><input class="inp" data-k="mitra.deskripsi" value="${esc(m.mitra.deskripsi)}" placeholder="Contoh: perguruan tinggi negeri yang berkedudukan di Kuala Lumpur"></div>
-        <div class="medan"><label>Logo mitra (opsional)</label><div class="dg-logo">${m.logo ? `<img src="${esc(m.logo)}" alt="Logo mitra">` : ''}<input type="file" id="dg-logo" accept="image/png,image/jpeg,image/webp">${m.logo ? '<button type="button" class="btn btn-teks btn-sm" data-aksi="dg-logo-hapus">Hapus logo</button>' : ''}</div><span class="hint">Gambar dikecilkan otomatis. Logo UMB sudah disertakan.</span></div>
-        ${perjanjian ? `<div class="baris2"><div class="medan"><label>Nomor dokumen UMB <button type="button" class="btn btn-teks btn-sm" data-aksi="dg-saran">Sarankan nomor</button></label><input class="inp" data-k="nomor_umb" value="${esc(m.nomor_umb)}"></div><div class="medan"><label>Nomor dokumen mitra</label><input class="inp" data-k="nomor_mitra" value="${esc(m.nomor_mitra)}"></div></div>`
+        <div class="medan"><label>Logo mitra (opsional)</label><div class="dg-logo">${m.logo ? `<img src="${esc(m.logo)}" alt="Logo mitra">` : ''}<input type="file" id="dg-logo" accept="image/png,image/jpeg,image/webp">${m.logo ? '<button type="button" class="btn btn-teks btn-sm" data-aksi="dg-logo-hapus">Hapus logo</button>' : ''}</div><span class="hint">Gambar dikecilkan otomatis.</span></div>
+        <div class="medan"><label>Logo UMB atau unit (opsional)</label><div class="dg-logo">${m.logo_umb ? `<img src="${esc(m.logo_umb)}" alt="Logo UMB">` : '<img src="logo.png" alt="Logo UMB">'}<input type="file" id="dg-logo-umb" accept="image/png,image/jpeg,image/webp">${m.logo_umb ? '<button type="button" class="btn btn-teks btn-sm" data-aksi="dg-logo-umb-hapus">Pakai logo UMB bawaan</button>' : ''}</div><span class="hint">Kosong = logo UMB bawaan aplikasi. Unggah bila dokumen memakai logo fakultas, lembaga, atau unit lain.</span></div>
+        ${BUTUH_SETUJU(j) ? `<div class="baris2"><div class="medan"><label>Nomor dokumen UMB</label><input class="inp" value="${esc(wf.nomor_final || '')}" placeholder="${selesai ? 'Dokumen ini tanpa nomor' : 'Diisi setelah disetujui'}" disabled><span class="hint">Diisi ${j === 'MoU' ? 'Sekretariat Rektorat' : 'unit pembuat'} setelah persetujuan. Bersifat opsional.</span></div><div class="medan"><label>Nomor dokumen mitra (opsional)</label><input class="inp" data-k="nomor_mitra" value="${esc(m.nomor_mitra)}"></div></div>`
+          : j === 'IA' ? `<div class="baris2"><div class="medan"><label>Nomor dokumen UMB (opsional) <button type="button" class="btn btn-teks btn-sm" data-aksi="dg-saran">Sarankan nomor</button></label><input class="inp" data-k="nomor_umb" value="${esc(m.nomor_umb)}"></div><div class="medan"><label>Nomor dokumen mitra (opsional)</label><input class="inp" data-k="nomor_mitra" value="${esc(m.nomor_mitra)}"></div></div>`
           : `<div class="medan"><label>Nomor surat (opsional)</label><input class="inp" data-k="nomor_umb" value="${esc(m.nomor_umb)}"></div>`}
         <div class="baris2"><div class="medan"><label>Tanggal</label><input class="inp" type="date" data-k="tanggal" value="${esc(m.tanggal)}"></div><div class="medan"><label>Tempat penandatanganan</label><input class="inp" data-k="tempat" value="${esc(m.tempat)}"></div></div>
         ${j !== 'MoU' ? `<div class="medan"><label>Dasar kerja sama (dokumen induk)</label><select class="inp" id="dg-induk"><option value="">Tanpa dokumen induk</option>${DG.induk.map(x => `<option value="${x.id}" ${m.induk.id === x.id ? 'selected' : ''}>${esc(x.jenis)} ${esc(x.nomor || '')} ${x.judul ? '· ' + esc(x.judul) : ''}</option>`).join('')}</select><span class="hint">${m.mitra.id ? (DG.induk.length ? 'Dari dokumen mitra ini yang sudah tercatat.' : 'Belum ada dokumen induk tercatat untuk mitra ini.') : 'Pilih mitra dahulu.'}</span></div>` : ''}
@@ -129,13 +138,13 @@ function tampilForm(el) {
         ${asing && perjanjian ? `<div class="peringatan warn"><b>Mitra luar negeri.</b> Perjanjian yang melibatkan lembaga Indonesia lazimnya perlu naskah berbahasa Indonesia di samping bahasa mitra dan/atau Inggris (Perpres 63/2019). Unduh kedua versi bahasa, lalu minta pihak hukum mengecek sebelum ditandatangani.</div>` : ''}
         <span class="hint">Bagian yang dikosongkan memakai teks standar yang lazim dipakai perguruan tinggi, sehingga dokumen tetap lengkap.</span>
       </div></section>
-    </div>
+    </fieldset></div>
     <div class="dg-kanan"><div class="dg-sticky">
       <div class="dg-bar"><b>Pratinjau</b></div>
       <div class="dg-layar" id="dg-pratinjau"></div>
-      <div class="dg-unduh"><button class="btn btn-utama" data-aksi="dg-docx">${ikon('unduh')} Unduh DOCX</button><button class="btn btn-utama" data-aksi="dg-pdf">${ikon('unduh')} Unduh PDF</button></div>
-      ${asing && perjanjian ? `<div class="dg-unduh"><button class="btn btn-ghost btn-sm" data-aksi="dg-docx-lain">DOCX versi ${lain}</button><button class="btn btn-ghost btn-sm" data-aksi="dg-pdf-lain">PDF versi ${lain}</button></div>` : ''}
-      <span class="hint">PDF dibuat dari DOCX melalui Google Drive. Bila PDF gagal, unduh DOCX lalu simpan sebagai PDF dari Word.</span>
+      ${selesai ? `<div class="dg-unduh"><button class="btn btn-utama" data-aksi="dg-docx">${ikon('unduh')} Unduh DOCX</button><button class="btn btn-utama" data-aksi="dg-pdf">${ikon('unduh')} Unduh PDF</button></div>` : `<div class="peringatan info">Pratinjau ini belum final. PDF dan DOCX dapat diunduh setelah ${BUTUH_SETUJU(j) ? 'dokumen disetujui dan diberi nomor' : 'dokumen diterbitkan'}.</div>`}
+      ${selesai && asing && perjanjian ? `<div class="dg-unduh"><button class="btn btn-ghost btn-sm" data-aksi="dg-docx-lain">DOCX versi ${lain}</button><button class="btn btn-ghost btn-sm" data-aksi="dg-pdf-lain">PDF versi ${lain}</button></div>` : ''}
+      ${selesai ? '<span class="hint">PDF dibuat dari DOCX melalui Google Drive. Bila PDF gagal, unduh DOCX lalu simpan sebagai PDF dari Word.</span>' : ''}
     </div></div></div>`;
   ikatForm(el);
   if (['IA', 'BA', 'LAP'].includes(j) && m.mitra.id) muatImplMitra();
@@ -161,7 +170,8 @@ function ikatForm(el) {
     else if (t.id === 'dg-mitra' && ev.type === 'change') pilihMitra(el, t.value);
     else if (t.id === 'dg-induk') pilihInduk(t.value);
     else if (t.id === 'dg-impl') pilihImpl(el, t.value);
-    else if (t.id === 'dg-logo') unggahLogo(el, t.files[0]);
+    else if (t.id === 'dg-logo') unggahLogo(el, t.files[0], 'logo');
+    else if (t.id === 'dg-logo-umb') unggahLogo(el, t.files[0], 'logo_umb');
   };
 }
 
@@ -211,7 +221,8 @@ function kecilkanLogo(file) {
     im.src = u;
   });
 }
-async function unggahLogo(el, f) { if (!f) return; try { DG.m.logo = await kecilkanLogo(f); DG.kotor = true; tampilForm(el); segarkanPratinjau(); } catch (e) { toast(e.message, 'bad'); } }
+async function unggahLogo(el, f, kunci) { if (!f) return; try { DG.m[kunci || 'logo'] = await kecilkanLogo(f); DG.kotor = true; tampilForm(el); segarkanPratinjau(); } catch (e) { toast(e.message, 'bad'); } }
+AKSI['dg-logo-umb-hapus'] = () => { DG.m.logo_umb = ''; DG.kotor = true; tampilForm($('#isi')); segarkanPratinjau(); };
 AKSI['dg-logo-hapus'] = () => { DG.m.logo = ''; DG.kotor = true; tampilForm($('#isi')); segarkanPratinjau(); };
 
 let _tPrat = 0;
@@ -219,7 +230,7 @@ function segarkanPratinjau() {
   clearTimeout(_tPrat);
   _tPrat = setTimeout(() => {
     const el = $('#dg-pratinjau'); if (!el || !DG.m) return;
-    try { DG.pratinjau = DocGen.susun(DG.m, DG.set || {}); el.innerHTML = DocRender.html(DG.pratinjau); }
+    try { DG.pratinjau = DocGen.susun(modelFinal(DG.m), DG.set || {}); el.innerHTML = DocRender.html(DG.pratinjau, { logoUmb: DG.m.logo_umb || undefined }); }
     catch (e) { el.innerHTML = `<div class="peringatan">Pratinjau gagal dibuat: ${esc(e.message)}</div>`; }
   }, 200);
 }
@@ -250,21 +261,34 @@ AKSI['dg-saran'] = async () => {
 };
 
 function dataSimpan() {
-  const m = JSON.parse(JSON.stringify(DG.m)); delete m.logo;
-  return { id: DG.id, jenis: m.jenis, bahasa: m.bahasa, judul: m.judul || (m.kegiatan && m.kegiatan.nama) || NAMA_JENIS[m.jenis], mitra_id: m.mitra.id, mitra_nama: m.mitra.nama, unit_id: m.umb.unit_id || '', data: m, logo: DG.m.logo || '' };
+  const m = JSON.parse(JSON.stringify(DG.m)); delete m.logo; delete m.logo_umb; delete m.validasi;
+  return { id: DG.id, jenis: m.jenis, bahasa: m.bahasa, judul: m.judul || (m.kegiatan && m.kegiatan.nama) || NAMA_JENIS[m.jenis], mitra_id: m.mitra.id, mitra_nama: m.mitra.nama, unit_id: m.umb.unit_id || '', data: m, logo: DG.m.logo || '', logo_umb: DG.m.logo_umb || '' };
 }
 AKSI['dg-simpan'] = async t => {
   muatTombol(t, true, 'Menyimpan');
-  try { const r = await api('simpanDraf', dataSimpan()); if (!DG.id) { DG.id = r.id; history.replaceState(null, '', '#/buat/draf/' + r.id); } DG.kotor = false; toast('Draf tersimpan', 'ok'); }
+  try { const r = await api('simpanDraf', dataSimpan()), baru = !DG.id; if (baru) { DG.id = r.id; history.replaceState(null, '', '#/buat/draf/' + r.id); } DG.kotor = false; toast('Draf tersimpan', 'ok'); if (baru) await route(true); }
   catch (e) { toast(e.message, 'bad'); } finally { muatTombol(t, false); }
 };
+const urlValidasi = kode => location.origin + location.pathname + '#/validasi/' + kode;
+const PERAN_EN = { 'Kepala UGE': 'Head of UGE', 'Wakil Rektor I': 'Vice Rector I (Academic Affairs)', 'Penerbit': 'Issuer' };
+/* Salinan model untuk pratinjau dan berkas: memuat nomor akhir dan blok validasi hanya bila dokumen sudah selesai. */
+function modelFinal(m) {
+  const c = JSON.parse(JSON.stringify(m)), wf = DG.wf;
+  if (wf && wf.status === 'selesai') {
+    if (BUTUH_SETUJU(c.jenis)) c.nomor_umb = wf.nomor_final || '';
+    const url = urlValidasi(wf.kode_validasi);
+    let qr = ''; try { qr = gambarQr(url, 300).toDataURL('image/png'); } catch (e) {}
+    c.validasi = { kode: wf.kode_validasi, url, qr, items: (wf.validasi || []).map(x => Object.assign({ peran_en: PERAN_EN[x.peran] }, x)) };
+  } else delete c.validasi;
+  return c;
+}
 function modelBahasa(lain) { const m = JSON.parse(JSON.stringify(DG.m)); if (lain) { m.bahasa = m.bahasa === 'en' ? 'id' : 'en'; isiPenandaUmb(m); } return m; }
 async function bangunDocx(lain) {
   const m = modelBahasa(lain);
   if (!m.mitra.nama) throw new Error('Pilih mitra terlebih dahulu.');
   if (m.jenis === 'MoU' && !m.umb.nama) throw new Error('Nama Rektor belum diisi. Isi di bagian Penandatangan atau Pengaturan dokumen.');
-  const h = DocGen.susun(m, DG.set || {});
-  return { blob: await DocRender.docx(h, { judul: h.judulBerkas }), nama: h.judulBerkas };
+  const h = DocGen.susun(modelFinal(m), DG.set || {});
+  return { blob: await DocRender.docx(h, { judul: h.judulBerkas, logoUmb: m.logo_umb || undefined }), nama: h.judulBerkas };
 }
 const keB64 = b => new Promise((res, rej) => { const f = new FileReader(); f.onload = () => res(String(f.result).split(',')[1]); f.onerror = rej; f.readAsDataURL(b); });
 async function unduhDok(t, pdf, lain) {
@@ -278,6 +302,87 @@ async function unduhDok(t, pdf, lain) {
 }
 AKSI['dg-docx'] = t => unduhDok(t, false, false); AKSI['dg-pdf'] = t => unduhDok(t, true, false);
 AKSI['dg-docx-lain'] = t => unduhDok(t, false, true); AKSI['dg-pdf-lain'] = t => unduhDok(t, true, true);
+
+/* ===================== ALUR PERSETUJUAN ===================== */
+function bannerAlur() {
+  const wf = DG.wf, j = DG.m.jenis, st = wf.status;
+  if (!DG.id) return `<div class="panel dg-alur"><div class="panel-isi"><b>${BUTUH_SETUJU(j) ? 'Alur: Draf → ' + LANGKAH[j].slice(1).join(' → ') : 'Dokumen ini langsung diterbitkan oleh pembuatnya, tanpa persetujuan atasan.'}</b><div class="kecil">Simpan draf lebih dulu agar dapat diajukan.</div></div></div>`;
+  let langkah = '';
+  if (BUTUH_SETUJU(j)) {
+    const L = LANGKAH[j], idx = { draf: 0, revisi: 0, menunggu_kepala_uge: 1, menunggu_wr1: 2, menunggu_nomor: j === 'MoU' ? 3 : 2, selesai: L.length - 1 }[st];
+    langkah = `<div class="langkah">${L.map((x, i) => `<span class="${i < idx || st === 'selesai' ? 'lalu' : i === idx ? 'ini' : ''}">${esc(x)}</span>`).join('')}</div>`;
+  }
+  const tombol = [];
+  if (wf.aksi_saya === 'edit') tombol.push(`<button class="btn btn-utama" data-aksi="dg-ajukan">${BUTUH_SETUJU(j) ? (st === 'revisi' ? 'Ajukan ulang' : 'Ajukan untuk persetujuan') : 'Terbitkan dokumen'}</button>`);
+  if (wf.aksi_saya === 'putus') tombol.push('<button class="btn btn-utama" data-aksi="dg-setuju">Setujui</button><button class="btn btn-bahaya" data-aksi="dg-kembali">Kembalikan untuk revisi</button>');
+  if (wf.aksi_saya === 'nomor') tombol.push('<button class="btn btn-utama" data-aksi="dg-nomor">Isi nomor dokumen</button>');
+  const r = wf.riwayat || [];
+  return `<div class="panel dg-alur"><div class="panel-isi">
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b>Status:</b> ${lencana(STATUS_DOK[st][0], STATUS_DOK[st][1])}${wf.pembuat && !wf.milik_saya ? `<span class="kecil">Dibuat oleh ${esc(wf.pembuat)}</span>` : ''}${wf.nomor_final ? `<span class="kecil">Nomor: <b>${esc(wf.nomor_final)}</b></span>` : ''}</div>
+    ${langkah}
+    ${st === 'revisi' && wf.catatan_tolak ? `<div class="peringatan bad"><b>Catatan perbaikan.</b> ${esc(wf.catatan_tolak)}</div>` : ''}
+    ${st === 'selesai' ? `<div class="peringatan ok">Dokumen selesai. Kode validasi <b>${esc(wf.kode_validasi)}</b> tercetak bersama QR di bagian bawah dokumen.${BUTUH_SETUJU(j) ? ' Cetak PDF, lalu tanda tangani.' : ''}</div>` : ''}
+    ${tombol.length ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${tombol.join('')}</div>` : ''}
+    ${r.length ? `<details style="margin-top:10px"><summary class="kecil">Riwayat (${r.length})</summary><ul class="dg-riwayat">${r.slice().reverse().map(x => `<li>${esc(tglPendek(x.waktu))} · <b>${esc(x.oleh)}</b> (${esc(x.peran)}): ${esc(x.peristiwa)}${x.catatan ? ' — ' + esc(x.catatan) : ''}</li>`).join('')}</ul></details>` : ''}
+  </div></div>`;
+}
+async function simpanLalu(t, fn) {
+  muatTombol(t, true, 'Memproses');
+  try { await fn(); } catch (e) { toast(e.message, 'bad', true); } finally { if (t.isConnected) muatTombol(t, false); }
+}
+AKSI['dg-ajukan'] = t => simpanLalu(t, async () => {
+  const m = DG.m, terbit = !BUTUH_SETUJU(m.jenis);
+  if (!m.mitra.nama) throw new Error('Pilih mitra terlebih dahulu.');
+  if (m.jenis === 'MoU' && !m.umb.nama) throw new Error('Nama Rektor belum diisi. Isi di bagian Penandatangan atau Pengaturan dokumen.');
+  if (!(await konfirmasi(terbit ? 'Terbitkan dokumen?' : 'Ajukan untuk persetujuan?', terbit ? 'Setelah diterbitkan isi dokumen terkunci dan mendapat kode validasi QR. Pastikan isinya sudah benar.' : 'Isi dokumen terkunci selama proses. Dokumen diteruskan ke Kepala UGE' + (m.jenis === 'MoU' ? ', lalu Wakil Rektor I dan Sekretariat Rektorat.' : ', lalu kembali ke unit Anda untuk diberi nomor.'), terbit ? 'Terbitkan' : 'Ajukan'))) return;
+  const r = await api('simpanDraf', dataSimpan()); DG.id = r.id; DG.kotor = false;
+  await api('ajukanDokumen', { id: DG.id }); toast(terbit ? 'Dokumen diterbitkan' : 'Pengajuan terkirim', 'ok');
+  if (location.hash !== '#/buat/draf/' + DG.id) location.hash = '#/buat/draf/' + DG.id; else route(true);
+});
+AKSI['dg-setuju'] = t => simpanLalu(t, async () => {
+  if (!(await konfirmasi('Setujui dokumen ini?', 'Dokumen diteruskan ke tahap berikutnya dan tidak dapat diubah lagi.', 'Setujui'))) return;
+  await api('putusanDokumen', { id: DG.id, putusan: 'setuju' }); toast('Disetujui', 'ok'); route(true); segarkanBadgeSetuju();
+});
+AKSI['dg-kembali'] = () => {
+  const m = modal({ judul: 'Kembalikan untuk revisi', lebar: 500, isi: '<div class="medan"><label>Catatan perbaikan untuk pembuat <span class="wajib">*</span></label><textarea class="inp" id="dg-cat" rows="4" placeholder="Jelaskan bagian yang perlu diperbaiki"></textarea></div>',
+    tombol: [{ label: 'Batal', aksi: () => m.tutup() }, { label: 'Kembalikan', kelas: 'btn-bahaya', aksi: async () => { if ($('#dg-cat').value.trim().length < 5) throw new Error('Tulis catatan perbaikan agar pembuat tahu apa yang harus diperbaiki.'); await api('putusanDokumen', { id: DG.id, putusan: 'tolak', catatan: $('#dg-cat').value }); m.tutup(); toast('Dikembalikan ke pembuat', 'ok'); route(true); segarkanBadgeSetuju(); } }] });
+};
+AKSI['dg-nomor'] = () => {
+  const m = modal({ judul: 'Nomor dokumen', lebar: 500, isi: '<div class="medan"><label>Nomor dokumen</label><input class="inp" id="dg-no" placeholder="Contoh: 123/B.2/UMB/2026" autocomplete="off"></div><label class="dg-cek"><input type="checkbox" id="dg-tanpa"> Dokumen ini tanpa nomor (misalnya MoU dengan mitra luar negeri)</label><p class="kecil">Setelah disimpan dokumen selesai dan PDF dapat diunduh.</p>',
+    tombol: [{ label: 'Batal', aksi: () => m.tutup() }, { label: 'Simpan dan selesaikan', kelas: 'btn-utama', aksi: async () => { await api('isiNomorDokumen', { id: DG.id, nomor: $('#dg-no').value, tanpa_nomor: $('#dg-tanpa').checked }); m.tutup(); toast('Dokumen selesai', 'ok'); route(true); segarkanBadgeSetuju(); } }] });
+};
+
+async function pgPersetujuan(el) {
+  S.hal = 'persetujuan'; el.innerHTML = memuat();
+  const l = await api('daftarDraf'), saya = l.filter(x => x.aksi_saya === 'putus' || x.aksi_saya === 'nomor'), jalan = l.filter(x => x.status.indexOf('menunggu') === 0 && !saya.includes(x));
+  const tabel = (a, aksi) => a.length ? `<div class="tbl-wrap"><table class="tabel"><thead><tr><th>Dokumen</th><th>Mitra</th><th>Status</th><th>Diubah</th><th></th></tr></thead><tbody>${a.map(d => `<tr><td><a href="#/buat/draf/${d.id}"><b>${esc(d.judul)}</b></a><div class="sub">${esc(NAMA_JENIS[d.jenis] || d.jenis)} · ${esc(d.dibuat_oleh)}</div></td><td>${esc(d.mitra_nama || '-')}</td><td>${lencana(STATUS_DOK[d.status][0], STATUS_DOK[d.status][1])}</td><td>${esc(tglPendek(d.diubah))}</td><td><a class="btn btn-${aksi ? 'utama' : 'ghost'} btn-sm" href="#/buat/draf/${d.id}">${aksi ? (d.aksi_saya === 'nomor' ? 'Isi nomor' : 'Tinjau') : 'Lihat'}</a></td></tr>`).join('')}</tbody></table></div>` : '';
+  el.innerHTML = judulHal('Persetujuan dokumen', 'Dokumen yang menunggu keputusan atau penomoran dari Anda.') +
+    `<section class="panel mb"><div class="panel-kepala"><h3>Menunggu tindakan Anda (${saya.length})</h3></div>${saya.length ? tabel(saya, true) : '<div class="kosong"><p>Tidak ada dokumen yang menunggu Anda.</p></div>'}</section>` +
+    (jalan.length ? `<section class="panel"><div class="panel-kepala"><h3>Sedang diproses pihak lain (${jalan.length})</h3></div>${tabel(jalan, false)}</section>` : '');
+  const nb = $('#nb-setuju'); if (nb) { nb.hidden = !saya.length; nb.textContent = saya.length || ''; }
+}
+async function segarkanBadgeSetuju() {
+  try {
+    const l = await api('daftarDraf'), n = l.filter(x => x.aksi_saya === 'putus' || x.aksi_saya === 'nomor').length, nb = $('#nb-setuju');
+    if (nb) { nb.hidden = !n; nb.textContent = n || ''; }
+  } catch (e) { /* tidak kritis */ }
+}
+
+/* Halaman publik hasil pindai QR: tanpa login */
+async function tampilValidasiPublik() {
+  const kode = decodeURIComponent((location.hash.split('/')[2] || '').split('?')[0]);
+  document.title = 'Validasi dokumen | UMB';
+  const kerangka = isi => `<div class="val-pub"><div style="text-align:center;margin-bottom:14px"><img class="logo-merek besar" src="logo.png" alt="Logo UMB" style="margin:0 auto 10px"><div class="kecil">Universitas Muhammadiyah Bengkulu · UMB Global Engagement</div></div><section class="panel"><div class="panel-isi">${isi}</div></section><p class="kecil" style="text-align:center;margin-top:12px"><a href="#/beranda" data-aksi="ke-aplikasi">Buka aplikasi</a></p></div>`;
+  $('#app').innerHTML = kerangka(memuat());
+  try {
+    const r = await api('cekValidasi', { kode });
+    $('#app').innerHTML = kerangka(r.sah ? `<h2 style="margin-top:0;color:var(--ok)">Dokumen sah</h2><p class="kecil">Dokumen ini tercatat dan telah divalidasi di sistem kerja sama UMB.</p>
+      <table class="dg-kv" style="width:100%"><tbody>${[['Jenis', NAMA_JENIS[r.jenis] || r.jenis], ['Judul', r.judul], ['Mitra', r.mitra], ['Unit', r.unit], ['Nomor', r.nomor || 'Tanpa nomor'], ['Selesai pada', String(r.selesai_pada || '').slice(0, 10)], ['Kode', kode.toUpperCase()]].map(x => `<tr><td style="padding:3px 8px 3px 0;color:#667">${x[0]}</td><td><b>${esc(x[1] || '-')}</b></td></tr>`).join('')}</tbody></table>
+      <h3>Divalidasi oleh</h3>${r.validator.map(v => `<div style="border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin-bottom:6px"><b>${esc(v.peran)}</b><br>${esc(v.nama)}${v.jabatan ? '<br><span class="kecil">' + esc(v.jabatan) + '</span>' : ''}<br><span class="kecil">${esc(String(v.waktu || '').slice(0, 16))} WIB</span></div>`).join('')}`
+      : '<h2 style="margin-top:0;color:var(--bad)">Kode tidak dikenali</h2><p>Kode validasi ini tidak ditemukan. Dokumen mungkin tidak asli. Hubungi UMB Global Engagement (iro@umb.ac.id) untuk memastikan.</p>');
+  } catch (e) { $('#app').innerHTML = kerangka(`<h2 style="margin-top:0">Pengecekan gagal</h2><p>${esc(e.message)}</p>`); }
+}
+AKSI['ke-aplikasi'] = () => { location.hash = '#/beranda'; location.reload(); };
 
 /* ===================== PENGATURAN DOKUMEN ===================== */
 async function pgPengaturan(el) {
