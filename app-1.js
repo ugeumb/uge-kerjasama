@@ -64,7 +64,7 @@ const KUNCI_TOKEN = 'lapkerma_token', KUNCI_PROFIL = 'lapkerma_profil';
 const lsBaca = k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
 const lsTulis = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) { /* penyimpanan dinonaktifkan */ } };
 const cookieBaca = k => { try { const m = document.cookie.match(new RegExp('(?:^|; )' + k + '=([^;]*)')); return m ? decodeURIComponent(m[1]) : ''; } catch (e) { return ''; } };
-const cookieTulis = (k, v) => { try { document.cookie = k + '=' + (v ? encodeURIComponent(v) : '') + '; path=/uge-kerjasama/; max-age=' + (v ? 31536000 : 0) + '; SameSite=Lax' + (location.protocol === 'https:' ? '; Secure' : ''); } catch (e) { /* cookie dinonaktifkan */ } };
+const cookieTulis = (k, v) => { try { document.cookie = k + '=' + (v ? encodeURIComponent(v) : '') + '; path=' + location.pathname.replace(/[^/]*$/, '') + '; max-age=' + (v ? 31536000 : 0) + '; SameSite=Lax' + (location.protocol === 'https:' ? '; Secure' : ''); } catch (e) { /* cookie dinonaktifkan */ } };
 const idb = (mode, fn) => new Promise(res => {
   try {
     const rq = indexedDB.open('lapkerma-sesi', 1);
