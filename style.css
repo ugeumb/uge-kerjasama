@@ -261,7 +261,7 @@ iframe.pdf{width:100%;flex:1;min-height:70vh;border:0}
   .pengguna-bar .t{display:none}
 }
 @media (max-width:760px){
-  .tbl-wrap{display:none}.kartu-daftar{display:block}
+  .tbl-wrap{display:none}.tbl-wrap.tetap{display:block}.kartu-daftar{display:block}
   .baris2,.baris3{grid-template-columns:1fr}
   .kpi{grid-template-columns:repeat(2,1fr)}
   dl.info{grid-template-columns:1fr;gap:2px}dl.info dd{margin-bottom:10px}

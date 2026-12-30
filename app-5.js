@@ -43,7 +43,7 @@ function renderMassal(el) {
     ${r.menunggu_validasi ? `<div class="peringatan info mb">${r.menunggu_validasi} dokumen berakhir belum tervalidasi, jadi tidak ikut. Validasi dulu di menu Dokumen.</div>` : ''}
     <div id="ms-progres"></div>
     <section class="panel"><div class="alat"><div class="pilih-chip">${tab.map(x => `<label><input type="radio" name="mstab" value="${x[0]}" data-ubah="ms-tab" ${MS.tab === x[0] ? 'checked' : ''}><span>${x[1]} (${msKelompok(x[0]).length})</span></label>`).join('')}</div></div>
-    ${daftar.length ? `<div class="tbl-wrap"><table class="tabel"><thead><tr><th>Mitra</th><th>Dokumen berakhir</th><th>Email kontak</th><th></th></tr></thead><tbody>${daftar.map(msBaris).join('')}</tbody></table></div>` :
+    ${daftar.length ? `<div class="tbl-wrap tetap"><table class="tabel"><thead><tr><th>Mitra</th><th>Dokumen berakhir</th><th>Email kontak</th><th></th></tr></thead><tbody>${daftar.map(msBaris).join('')}</tbody></table></div>` :
       `<div class="kosong">${r.mitra ? 'Tidak ada mitra pada kelompok ini.' : 'Tidak ada MoU atau MoA berakhir yang perlu diperpanjang. Semua mitra aman.'}</div>`}</section>
     ${MS.hasil.length ? msPanelHasil() : ''}
     <p class="kecil" style="margin-top:12px">Surat berbahasa Inggris untuk mitra luar negeri dan berbahasa Indonesia untuk mitra dalam negeri. Email hanya ditujukan ke alamat mitra, tanpa CC.${MS.data.tembusan && MS.data.tembusan.length ? ' Salinan (CC) dikirim ke ' + esc(MS.data.tembusan.join(', ')) + '.' : ''}</p>`;
@@ -68,7 +68,7 @@ function msPanelHasil() {
   const ikn = { terkirim: ['Terkirim', 'ok'], gagal: ['Gagal', 'bad'], ditunda: ['Ditunda', 'warn'], dilewati: ['Dilewati', 'abu'], tanpa_kontak: ['Belum ada kontak', 'bad'] };
   const n = s => MS.hasil.filter(x => x.status === s).length;
   return `<section class="panel" style="margin-top:20px"><div class="panel-kepala"><h3>Hasil pengiriman terakhir</h3><span class="kecil">${n('terkirim')} terkirim, ${n('gagal')} gagal, ${n('ditunda')} ditunda</span></div>
-    <div class="tbl-wrap"><table class="tabel"><tbody>${MS.hasil.map(x => `<tr><td><b>${esc(x.mitra_nama)}</b></td><td>${lencana(ikn[x.status][0], ikn[x.status][1])}</td>
+    <div class="tbl-wrap tetap"><table class="tabel"><tbody>${MS.hasil.map(x => `<tr><td><b>${esc(x.mitra_nama)}</b></td><td>${lencana(ikn[x.status][0], ikn[x.status][1])}</td>
       <td class="sub">${x.status === 'terkirim' ? esc(x.ke.join(', ')) + ` (${x.jumlah_dok} dokumen)` : ''} ${esc(x.pesan)}</td></tr>`).join('')}</tbody></table></div></section>`;
 }
 

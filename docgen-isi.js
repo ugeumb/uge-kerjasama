@@ -253,7 +253,7 @@ const DocGen = (() => {
       { peran: PK, instansi: m.mitra.nama, nama: m.mitra.wakil_nama, jabatan: m.mitra.wakil_jabatan }] });
     if (m.validasi && m.validasi.kode) {
       const v = m.validasi;
-      B.push({ t: 'validasi', judul: T(L, 'Divalidasi secara elektronik', 'Electronically validated'), items: (v.items || []).map(x => ({ peran: (L === 'en' && x.peran_en) || x.peran, nama: x.nama, jabatan: (L === 'en' && x.jabatan_en) || x.jabatan, waktu: String(x.waktu || '').slice(0, 10) })),
+      B.push({ t: 'validasi', judul: T(L, 'Divalidasi secara elektronik', 'Electronically validated'), items: (v.items || []).map(x => ({ peran: (L === 'en' && x.peran_en) || x.peran, nama: x.nama, jabatan: (L === 'en' && x.jabatan_en) || x.jabatan, waktu: String(x.waktu || '').slice(0, 10), ket: x.atas_nama ? T(L, 'Persetujuan lisan, dicatat oleh Kepala UGE', 'Verbal approval, recorded by the Head of UGE') : '' })),
         kode: v.kode, url: v.url || '', qr: v.qr || '', ket: T(L, 'Pindai kode QR untuk memeriksa keaslian dokumen ini.', 'Scan the QR code to verify the authenticity of this document.'), kodeLabel: T(L, 'Kode', 'Code') });
     }
     return { blok: B, bahasa: L, judulBerkas: `${m.jenis}-${(m.mitra.nama || 'mitra').replace(/[^\w]+/g, '-').slice(0, 40)}-${L}` };
