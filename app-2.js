@@ -81,6 +81,7 @@ async function pgBeranda(el) {
       <div style="--c:#D9A441"><div class="l">Segera berakhir</div><div class="n">${angka(r.segera)}</div><div class="s">dalam ${S.opsi.ambang_segera} hari</div></div>
       <div style="--c:var(--bad)"><div class="l">Sudah berakhir</div><div class="n">${angka(r.kedaluwarsa)}</div><div class="s">perlu diperpanjang</div></div>
       <div style="--c:var(--gold-500)"><div class="l">Implementasi ${d.tahun}</div><div class="n">${angka(d.implementasi.total)}</div><div class="s">${d.implementasi.terverifikasi} terverifikasi</div></div></div>
+    ${S.user.role === 'superadmin' ? '<div id="pnl-tunggu"></div>' : ''}
     ${ada('perpanjangan') ? `<section class="panel mb"><div class="panel-kepala"><h3>Kirim ke mitra</h3></div><div class="panel-isi"><div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn btn-ghost" href="#/sapa" data-aksi="sapa-ke" data-k="idulfitri">Ucapan Idul Fitri</a><a class="btn btn-ghost" href="#/sapa" data-aksi="sapa-ke" data-k="tahunbaru">Ucapan Tahun Baru</a><a class="btn btn-ghost" href="#/sapa" data-aksi="sapa-ke" data-k="imlek">Ucapan Imlek</a><a class="btn btn-utama" href="#/sapa" data-aksi="sapa-ke" data-k="qs">Email QS Ranking</a></div></div></section>` : ''}
     ${kermaPanel(d.kerma)}
     <div class="grid g3 mb">
@@ -105,6 +106,7 @@ async function pgBeranda(el) {
         <p style="margin:4px 0 14px">dokumen MoU, MoA, atau IA yang masih berlaku belum memiliki kegiatan dalam 6 bulan terakhir. Data ini diperlukan untuk pelaporan KERMA DIKTI.</p>
         <a class="btn btn-ghost btn-sm" href="#/implementasi">Buka implementasi</a></div></section></div>`;
   isiRank();
+  if (typeof muatPanelTunggu === 'function') muatPanelTunggu();
 }
 function kermaPanel(k) {
   if (!k) return '';

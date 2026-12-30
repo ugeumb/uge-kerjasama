@@ -314,6 +314,7 @@ function bannerAlur() {
   }
   const tombol = [];
   if (wf.aksi_saya === 'edit') tombol.push(`<button class="btn btn-utama" data-aksi="dg-ajukan">${BUTUH_SETUJU(j) ? (st === 'revisi' ? 'Ajukan ulang' : 'Ajukan untuk persetujuan') : 'Terbitkan dokumen'}</button>`);
+  if (S.user.role === 'superadmin' && DG.id && tahapTungguKlien({ status: st, jenis: j })) tombol.push(`<button class="btn btn-ghost" data-aksi="ingat" data-id="${DG.id}">Email pengingat ke ${tahapTungguKlien({ status: st, jenis: j })}</button><button class="btn btn-ghost" data-aksi="ingat-wa" data-id="${DG.id}">WhatsApp ke ${tahapTungguKlien({ status: st, jenis: j })}</button>`);
   if (wf.aksi_saya === 'putus') tombol.push(S.user.role === 'superadmin' && st === 'menunggu_wr1' && wf.wr1_ada ? '<button class="btn btn-utama" data-aksi="dg-setuju-wr">Catat persetujuan Wakil Rektor I</button>' : '<button class="btn btn-utama" data-aksi="dg-setuju">Setujui</button><button class="btn btn-bahaya" data-aksi="dg-kembali">Kembalikan untuk revisi</button>');
   if (wf.aksi_saya === 'nomor') tombol.push('<button class="btn btn-utama" data-aksi="dg-nomor">Isi nomor dokumen</button>');
   const r = wf.riwayat || [];
@@ -360,10 +361,11 @@ async function pgPersetujuan(el) {
   S.hal = 'persetujuan'; el.innerHTML = memuat();
   const l = await api('daftarDraf'), saya = l.filter(x => x.aksi_saya === 'putus' || x.aksi_saya === 'nomor'), jalan = l.filter(x => x.status.indexOf('menunggu') === 0 && !saya.includes(x));
   const tabel = (a, aksi) => a.length ? `<div class="tbl-wrap"><table class="tabel"><thead><tr><th>Dokumen</th><th>Mitra</th><th>Status</th><th>Diubah</th><th></th></tr></thead><tbody>${a.map(d => `<tr><td><a href="#/buat/draf/${d.id}"><b>${esc(d.judul)}</b></a><div class="sub">${esc(NAMA_JENIS[d.jenis] || d.jenis)} · ${esc(d.dibuat_oleh)}</div></td><td>${esc(d.mitra_nama || '-')}</td><td>${lencana(STATUS_DOK[d.status][0], STATUS_DOK[d.status][1])}</td><td>${esc(tglPendek(d.diubah))}</td><td><a class="btn btn-${aksi ? 'utama' : 'ghost'} btn-sm" href="#/buat/draf/${d.id}">${aksi ? (d.aksi_saya === 'nomor' ? 'Isi nomor' : 'Tinjau') : 'Lihat'}</a></td></tr>`).join('')}</tbody></table></div><div class="kartu-daftar">${a.map(d => `<a class="kartu" href="#/buat/draf/${d.id}" style="text-decoration:none;color:inherit"><div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(d.judul)}</b>${lencana(STATUS_DOK[d.status][0], STATUS_DOK[d.status][1])}</div><div class="kecil">${esc(NAMA_JENIS[d.jenis] || d.jenis)} · ${esc(d.mitra_nama || '-')}</div><div class="kecil">Oleh ${esc(d.dibuat_oleh)} · ${esc(tglPendek(d.diubah))}</div><span class="btn btn-${aksi ? 'utama' : 'ghost'} btn-sm" style="align-self:flex-start">${aksi ? (d.aksi_saya === 'nomor' ? 'Isi nomor' : 'Tinjau') : 'Lihat'}</span></a>`).join('')}</div>` : '';
-  el.innerHTML = judulHal('Persetujuan dokumen', 'Dokumen yang menunggu keputusan atau penomoran dari Anda.') +
+  el.innerHTML = judulHal('Persetujuan dokumen', 'Dokumen yang menunggu keputusan atau penomoran dari Anda.') + (S.user.role === 'superadmin' ? '<div id="pnl-tunggu"></div>' : '') +
     `<section class="panel mb"><div class="panel-kepala"><h3>Menunggu tindakan Anda (${saya.length})</h3></div>${saya.length ? tabel(saya, true) : '<div class="kosong"><p>Tidak ada dokumen yang menunggu Anda.</p></div>'}</section>` +
     (jalan.length ? `<section class="panel"><div class="panel-kepala"><h3>Sedang diproses pihak lain (${jalan.length})</h3></div>${tabel(jalan, false)}</section>` : '');
   const nb = $('#nb-setuju'); if (nb) { nb.hidden = !saya.length; nb.textContent = saya.length || ''; }
+  muatPanelTunggu();
 }
 async function segarkanBadgeSetuju() {
   try {
@@ -427,3 +429,45 @@ AKSI['st-kunci'] = async t => {
   try { await api('aturKunciAi', { kunci: k }); DG.ai = true; toast('Kunci tersimpan. AI aktif.', 'ok'); route(true); } catch (e) { toast(e.message, 'bad'); } finally { muatTombol(t, false); }
 };
 AKSI['st-kunci-hapus'] = async () => { if (!(await konfirmasi('Hapus kunci AI?', 'Bantuan AI akan nonaktif sampai kunci baru diisi.', 'Hapus', true))) return; try { await api('aturKunciAi', { kunci: '' }); DG.ai = false; toast('Kunci dihapus', 'ok'); route(true); } catch (e) { toast(e.message, 'bad'); } };
+
+
+/* ===================== PENGINGAT KEPALA UGE ke WR I / SEKRETARIAT ===================== */
+const tahapTungguKlien = d => d.status === 'menunggu_wr1' ? 'Wakil Rektor I' : (d.status === 'menunggu_nomor' && d.jenis === 'MoU' ? 'Sekretariat Rektorat' : '');
+async function muatPanelTunggu() {
+  const w = $('#pnl-tunggu'); if (!w || S.user.role !== 'superadmin') return;
+  let l = []; try { l = await api('daftarDraf'); } catch (e) { return; }
+  const a = l.filter(tahapTungguKlien);
+  if (!a.length) { w.innerHTML = ''; return; }
+  const hari = d => { const t = Date.parse(String(d.sejak || '').replace(' ', 'T') + '+07:00'); return isNaN(t) ? '' : (Math.floor((Date.now() - t) / 86400000) > 0 ? Math.floor((Date.now() - t) / 86400000) + ' hari' : 'hari ini'); };
+  w.innerHTML = `<section class="panel mb"><div class="panel-kepala"><h3>Menunggu Wakil Rektor I dan Sekretariat (${a.length})</h3><span style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-ghost btn-sm" data-aksi="ingat-wa" data-id="">WhatsApp semua</button><button class="btn btn-utama btn-sm" data-aksi="ingat" data-id="">Email semua</button></span></div><div class="panel-isi">${a.map(d => `<div style="display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line-2);flex-wrap:wrap"><div style="min-width:0"><a href="#/buat/draf/${d.id}"><b>${esc(d.judul)}</b></a><div class="kecil">${esc(NAMA_JENIS[d.jenis] || d.jenis)} · menunggu ${esc(tahapTungguKlien(d))}${hari(d) ? ' · ' + hari(d) : ''}${d.diingatkan_jml ? ' · diingatkan ' + d.diingatkan_jml + 'x, terakhir ' + esc(tglPendek(d.diingatkan_pada)) : ''}</div></div><span style="display:flex;gap:6px"><button class="btn btn-ghost btn-sm" data-aksi="ingat-wa" data-id="${d.id}">WhatsApp</button><button class="btn btn-ghost btn-sm" data-aksi="ingat" data-id="${d.id}">Email</button></span></div>`).join('')}</div></section>`;
+}
+AKSI['ingat'] = async t => {
+  const id = t.dataset.id || '';
+  if (!(await konfirmasi(id ? 'Kirim pengingat?' : 'Ingatkan semua?', id ? 'Email pengingat dikirim ke pihak yang sedang ditunggu untuk dokumen ini.' : 'Satu email berisi daftar dokumen dikirim ke Wakil Rektor I dan ke Sekretariat Rektorat.', 'Kirim pengingat'))) return;
+  muatTombol(t, true, 'Mengirim');
+  try {
+    const r = await api('ingatkanDokumen', id ? { id } : {}), p = [];
+    if (r.terkirim) p.push('Pengingat terkirim untuk ' + r.terkirim + ' dokumen');
+    if (r.dilewati) p.push(r.dilewati + ' dokumen dilewati karena baru diingatkan kurang dari 6 jam lalu');
+    if (r.tanpa_akun.length) p.push('Belum ada akun aktif untuk ' + r.tanpa_akun.join(' dan '));
+    if (r.gagal) p.push(r.gagal + ' dokumen gagal dikirim (kuota email habis?)');
+    toast(p.join('. ') + '.', r.terkirim && !r.tanpa_akun.length && !r.gagal ? 'ok' : 'bad');
+    muatPanelTunggu();
+  } catch (e) { toast(e.message, 'bad'); } finally { muatTombol(t, false); }
+};
+
+AKSI['ingat-wa'] = async t => {
+  muatTombol(t, true, 'Menyiapkan');
+  try {
+    const r = await api('waIngatan', t.dataset.id ? { id: t.dataset.id } : {});
+    const info = [];
+    if (r.tanpa_akun.length) info.push('Belum ada akun aktif untuk ' + r.tanpa_akun.join(' dan ') + '.');
+    if (r.tanpa_wa.length) info.push('Nomor WhatsApp tidak valid: ' + r.tanpa_wa.join(', ') + '.');
+    if (!r.penerima.length) { toast(info.join(' ') || 'Tidak ada penerima.', 'bad'); return; }
+    const m = modal({ judul: 'Pengingat lewat WhatsApp', lebar: 520,
+      isi: '<p class="kecil">Pesan sudah disiapkan. Tekan tombol di bawah untuk membuka WhatsApp, lalu kirim sendiri. Sistem tidak mengirim otomatis dan tidak tahu apakah pesan jadi terkirim.</p>' +
+        r.penerima.map(x => `<div style="border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:8px"><b>${esc(x.nama)}</b> <span class="kecil">(${esc(x.label)} · ${x.jumlah} dokumen)</span><pre style="white-space:pre-wrap;font:inherit;font-size:13px;color:var(--ink-2);margin:6px 0 8px;max-height:150px;overflow:auto">${esc(x.teks)}</pre><a class="btn btn-utama btn-sm" target="_blank" rel="noopener" href="https://wa.me/${encodeURIComponent(x.wa)}?text=${encodeURIComponent(x.teks)}">Buka WhatsApp</a></div>`).join('') +
+        (info.length ? `<p class="kecil" style="color:var(--bad)">${esc(info.join(' '))}</p>` : ''),
+      tombol: [{ label: 'Tutup', aksi: () => m.tutup() }] });
+  } catch (e) { toast(e.message, 'bad'); } finally { muatTombol(t, false); }
+};
